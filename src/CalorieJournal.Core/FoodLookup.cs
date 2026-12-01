@@ -14,6 +14,7 @@ public sealed record FoodReference
     public string Category { get; init; } = "";
     public required long KcalPer100gHundredths { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? ProteinPer100gHundredths { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FatCarbs? MacrosPer100g { get; init; }
     public string SourceNote { get; init; } = "";
 }
 
@@ -48,6 +49,7 @@ public sealed record FoodReferenceCatalog
             Validation.Text(item.Preparation, "参考加工状态", 500); Validation.Text(item.Category, "参考分类", 100); Validation.Text(item.SourceNote, "参考来源说明", 1000);
             Validation.Require(item.KcalPer100gHundredths is >= 0 and <= 1000000, "参考食物热量无效。");
             Nutrition.UnitProtein(item.ProteinPer100gHundredths);
+            FatCarbs.Validate(item.MacrosPer100g, true);
         }
     }
 }
@@ -60,6 +62,7 @@ public sealed record FoodReferenceHit(FoodReferenceCatalog Catalog, FoodReferenc
     public string Provider => Catalog.Provider;
     public decimal KcalPer100g => Food.KcalPer100gHundredths / 100m;
     public string ProteinText => Nutrition.ProteinText(Food.ProteinPer100gHundredths);
+    public string FatCarbsText => FatCarbs.Describe(Food.MacrosPer100g);
     public string Preparation => Food.Preparation;
     public string SourceUrl => Provider == "USDA SR Legacy"
         ? $"https://fdc.nal.usda.gov/food-details/{Food.SourceId}/nutrients" : Catalog.SourceUrl;
@@ -72,6 +75,7 @@ public sealed record FoodReferenceHit(FoodReferenceCatalog Catalog, FoodReferenc
         Id = Guid.NewGuid(), Name = Food.Name, OriginalName = Food.OriginalName, Aliases = Food.Aliases,
         Preparation = Food.Preparation, Category = Food.Category, KcalPer100gHundredths = Food.KcalPer100gHundredths,
         ProteinPer100gHundredths = Food.ProteinPer100gHundredths,
+        MacrosPer100g = Food.MacrosPer100g,
         SourceKind = Provider, SourceId = Food.SourceId, SourceVersion = Catalog.Version, SourceUrl = SourceUrl,
         SourceNote = Food.SourceNote, UserModified = true
     };

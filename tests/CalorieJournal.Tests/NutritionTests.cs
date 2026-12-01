@@ -80,12 +80,44 @@ public sealed class NutritionTests
         Assert.AreEqual(JsonSerializer.Serialize(before.Entries), JsonSerializer.Serialize(store.ReadSnapshot().Entries)); Assert.AreEqual(JsonSerializer.Serialize(before.Foods), JsonSerializer.Serialize(store.ReadSnapshot().Foods));
     }
     [TestMethod]
+    public void FatAndCarbohydrateAreIndependentAndRoundTripInRealBackup()
+    {
+        var (root, store, journal) = Open();
+        var food = Food() with { MacrosPer100g = new FatCarbs(35, null) };
+        journal.SaveFood(food);
+        var weighted = Entry(journal, food) with { MacrosPer100gSnapshot = food.MacrosPer100g, Macros = new FatCarbs(53, null) };
+        journal.SaveEntry(weighted);
+        var direct = weighted with { Id = Guid.NewGuid(), InputMode = "direct", WeightGramsTenths = null, KcalPer100gHundredthsSnapshot = null,
+            ProteinPer100gHundredthsSnapshot = null, MacrosPer100gSnapshot = null, KilojoulesHundredthsSnapshot = null, Macros = new FatCarbs(null, 0) };
+        journal.SaveEntry(direct);
+        Assert.Throws<ValidationException>(() => journal.SaveEntry(weighted with { Macros = new FatCarbs(52, null) }));
+        Assert.Throws<ValidationException>(() => journal.SaveEntry(direct with { Macros = new FatCarbs(-1, 0) }));
+        Assert.AreEqual("脂肪 0.53 g（1项未填写） · 碳水 0.00 g（1项未填写）", FatCarbs.Summarize([weighted, direct]));
+
+        var backups = new BackupService(store, Path.Combine(root, "recovery"));
+        var path = Path.Combine(root, "macros.calorie-backup.json");
+        backups.Export(path);
+        var before = backups.Inspect(path);
+        Assert.Throws<ValidationException>(() => backups.Restore(before with { FormatVersion = 9, SchemaVersion = 9 }));
+        journal.SaveFood(food with { MacrosPer100g = new FatCarbs(500, 600) });
+        Assert.AreEqual(weighted.Macros, store.FindEntry(weighted.Id)!.Macros);
+        backups.Restore(before);
+        Assert.AreEqual(new FatCarbs(35, null), store.ReadFoods().Single(x => x.Id == food.Id).MacrosPer100g);
+        Assert.AreEqual(weighted.Macros, store.FindEntry(weighted.Id)!.Macros);
+        Assert.AreEqual(direct.Macros, store.FindEntry(direct.Id)!.Macros);
+    }
+
+    [TestMethod]
     public async Task OfficialCatalogSupplementAndRealTfdaSampleRetainMissingValues()
     {
         var (root, _, _) = Open(); var directory = Path.Combine(AppContext.BaseDirectory, "data/lookup"); var catalogs = new FoodLookupService(directory, Path.Combine(root, "lookup")).Load();
         var usda = catalogs.Single(x => x.Provider == "USDA SR Legacy"); var tfda = catalogs.Single(x => x.Provider == "TFDA");
         Assert.HasCount(7793, usda.Foods); Assert.AreEqual(7793, usda.Foods.Count(x => x.ProteinPer100gHundredths is not null)); Assert.AreEqual(30, tfda.Foods.Count(x => x.ProteinPer100gHundredths is null));
+        Assert.AreEqual(7793, usda.Foods.Count(x => x.MacrosPer100g is { FatHundredths: not null, CarbohydrateHundredths: not null }));
+        Assert.AreEqual(2162, tfda.Foods.Count(x => x.MacrosPer100g?.FatHundredths is not null));
+        Assert.IsNull(tfda.Foods.Single(x => x.SourceId == "M9900201").MacrosPer100g?.FatHundredths);
         Assert.AreEqual(109L, usda.Foods.Single(x => x.SourceId == "173944").ProteinPer100gHundredths); var hit = new FoodReferenceHit(usda, usda.Foods.Single(x => x.SourceId == "173944")); Assert.AreEqual(109L, hit.CreateFood().ProteinPer100gHundredths);
+        Assert.AreEqual(hit.Food.MacrosPer100g, hit.CreateFood().MacrosPer100g);
         await using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "fixtures/tfda-sample.zip")); var parsed = await FoodLookupService.ReadTfdaAsync(stream, DateTimeOffset.UtcNow, CancellationToken.None);
         foreach (var item in parsed.Foods) Assert.AreEqual(tfda.Foods.Single(x => x.SourceId == item.SourceId).ProteinPer100gHundredths, item.ProteinPer100gHundredths);
         using var zip = new ZipArchive(stream, ZipArchiveMode.Read, true); using var json = JsonDocument.Parse(zip.Entries[0].Open());

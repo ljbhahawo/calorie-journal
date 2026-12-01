@@ -62,7 +62,12 @@ internal static class SheetInteractionChecks
         vm.SettingsFoodMode = 2; vm.SettingsProteinEnabled = false; vm.SaveSettingsCommand.Execute(null); Pump(); Assert.IsFalse(vm.ProteinEnabled); Assert.IsFalse(journal.Settings().RecordsProtein);
         var proteinBefore = store.FindEntry(suggested.Id)!; var noProtein = New(); noProtein.UseFood(journal.Foods().Single(x => x.Id == proteinBefore.FoodId)); noProtein.Weight = "100"; Name(noProtein).Focus(); Assert.IsFalse(Outside()); Assert.IsNull(store.FindEntry(noProtein.Id)!.ProteinGramsHundredths);
         Assert.AreEqual(Visibility.Collapsed, GridFor(noProtein).Columns[6].Visibility);
-        var noDirectProtein = New(); Name(noDirectProtein).Text = "明确关闭蛋白质直接输入"; noDirectProtein.EnterDirect(); noDirectProtein.DirectEnergy = "418.4"; noDirectProtein.DirectEnergyType = "kJ"; noDirectProtein.DirectEnergy = "418.4"; noDirectProtein.DirectProtein = "无效隐藏数值"; Press(Name(noDirectProtein), Key.Enter); Assert.IsNull(store.FindEntry(noDirectProtein.Id)!.ProteinGramsHundredths); Assert.AreEqual(1000L, store.FindEntry(noDirectProtein.Id)!.EnergyKcalTenths);
+        var noDirectProtein = New(); Name(noDirectProtein).Text = "明确关闭蛋白质直接输入"; noDirectProtein.EnterDirect(); noDirectProtein.DirectEnergy = "418.4"; noDirectProtein.DirectEnergyType = "kJ"; noDirectProtein.DirectEnergy = "418.4"; noDirectProtein.DirectProtein = "无效隐藏数值";
+        Control<Expander>(noDirectProtein, "SheetFatCarbsExpander", 0).IsExpanded = true; Pump();
+        Control<TextBox>(noDirectProtein, "SheetDirectFatBox", 0).Text = "0";
+        Control<TextBox>(noDirectProtein, "SheetDirectCarbsBox", 0).Text = "2.50";
+        Press(Name(noDirectProtein), Key.Enter); Assert.IsNull(store.FindEntry(noDirectProtein.Id)!.ProteinGramsHundredths); Assert.AreEqual(1000L, store.FindEntry(noDirectProtein.Id)!.EnergyKcalTenths);
+        Assert.AreEqual(new FatCarbs(0, 250), store.FindEntry(noDirectProtein.Id)!.Macros);
         journal.SaveFood(journal.Foods().Single(x => x.Id == proteinBefore.FoodId) with { ProteinPer100gHundredths = 2000 });
         suggested.Weight = "150"; Name(suggested).Focus(); Assert.IsFalse(Outside()); Assert.AreEqual(5000L, proteinBefore.ProteinPer100gHundredthsSnapshot); Assert.AreEqual(proteinBefore.ProteinPer100gHundredthsSnapshot, store.FindEntry(suggested.Id)!.ProteinPer100gHundredthsSnapshot); Assert.AreEqual(7500L, store.FindEntry(suggested.Id)!.ProteinGramsHundredths);
         suggested.EnterDirect(); suggested.DirectEnergy = "150"; Name(suggested).Focus(); Assert.IsTrue(Outside()); Assert.IsTrue(suggested.Message.Contains("启用蛋白质")); Assert.AreEqual("weight", store.FindEntry(suggested.Id)!.InputMode); suggested.Revert();
@@ -83,7 +88,8 @@ internal static class SheetInteractionChecks
                 window.Width = 920 * scale; window.Height = 600 * scale; page.LayoutTransform = new ScaleTransform(scale, scale); Pump();
                 var grid = GridFor(noDirectProtein); Assert.AreEqual(2, grid.FrozenColumnCount); Assert.AreEqual("本项大卡", grid.Columns[1].Header); Assert.AreEqual("操作", grid.Columns.Last().Header); Assert.IsFalse(grid.CanUserReorderColumns);
                 var scroll = Descendants<ScrollViewer>(grid).First(); scroll.ScrollToLeftEnd(); grid.ScrollIntoView(noDirectProtein); Pump(); Check(Control<TextBlock>(noDirectProtein, "SheetKcalPreview", 1), "前列");
-                grid.ScrollIntoView(noDirectProtein, grid.Columns.Last()); Pump(); Check(Control<TextBlock>(noDirectProtein, "SheetKcalPreview", 7), "滚动后固定"); Check(Control<Button>(noDirectProtein, "SaveSheetRowButton", 7), "末列操作");
+                var lastColumn = grid.Columns.Count - 1;
+                grid.ScrollIntoView(noDirectProtein, grid.Columns.Last()); Pump(); Check(Control<TextBlock>(noDirectProtein, "SheetKcalPreview", lastColumn), "滚动后固定"); Check(Control<Button>(noDirectProtein, "SaveSheetRowButton", lastColumn), "末列操作");
                 foreach (var item in new[] { ("SheetWeightBox", 3, "100000.0"), ("SheetUnitEnergyBox", 4, "41840.00") })
                 {
                     var box = Control<TextBox>(noProtein, item.Item1, item.Item2); box.ApplyTemplate(); Pump();

@@ -54,6 +54,7 @@ public static class Validation
         Text(value.SourceNote, "来源说明", 1000); Text(value.BuiltinKey, "内置键", 100);
         Require(value.KcalPer100gHundredths is >= 0 and <= 1_000_000, "单位热量超出范围。");
         Nutrition.UnitProtein(value.ProteinPer100gHundredths);
+        FatCarbs.Validate(value.MacrosPer100g, true);
         if (value.KilojoulesPer100gHundredths is { } kj) Require(Nutrition.UnitKcal(kj) == value.KcalPer100gHundredths, "食物千焦原值与大卡不一致。");
         Require(value.CreatedAtUtc != default && value.UpdatedAtUtc != default, "食物时间无效。");
     }
@@ -80,6 +81,7 @@ public static class Validation
             Require(value.WeightGramsTenths.HasValue && value.KcalPer100gHundredthsSnapshot.HasValue, "按重量计算需要重量和单位热量。");
             Require(value.EnergyKcalTenths == Nutrition.Energy(value.WeightGramsTenths!.Value, value.KcalPer100gHundredthsSnapshot!.Value, value.KilojoulesHundredthsSnapshot), "保存的热量与重量计算不一致。");
             Require(value.ProteinGramsHundredths == Nutrition.Protein(value.WeightGramsTenths.Value, value.ProteinPer100gHundredthsSnapshot), "保存的蛋白质与重量计算不一致。");
+            Require(value.Macros == FatCarbs.ForWeight(value.WeightGramsTenths.Value, value.MacrosPer100gSnapshot), "保存的脂肪或碳水与重量计算不一致。");
             if (value.WeightCalculation is not null)
                 Require(value.WeightGramsTenths == WeightCalculator.Calculate(value.WeightCalculation), "可食重量与换算依据不一致。");
         }
@@ -89,13 +91,15 @@ public static class Validation
             Require(value.WeightGramsTenths is null && value.KcalPer100gHundredthsSnapshot is null && value.WeightCalculation is null, "直接录入不能包含重量计算字段。");
             Require(value.EnergyKcalTenths is >= 0 and <= 999_999, "单项大卡须在0到99999.9之间。");
             Require(value.ProteinPer100gHundredthsSnapshot is null && value.ProteinGramsHundredths is null or >= 0 and <= 10000000, "本项蛋白质须为0–100000g，直接模式不能含单位蛋白质。");
+            Require(value.MacrosPer100gSnapshot is null, "直接模式不能含每100克脂肪或碳水。");
+            FatCarbs.Validate(value.Macros, false);
             if (value.KilojoulesHundredthsSnapshot is { } kj) Require(Nutrition.DirectKcal(kj) == value.EnergyKcalTenths, "本项千焦原值与大卡不一致。");
         }
     }
 
     public static void Snapshot(JournalSnapshot value)
     {
-        Require(value.FormatVersion == value.SchemaVersion && value.FormatVersion is >= 1 and <= 9, "备份格式或数据库版本不兼容。");
+        Require(value.FormatVersion == value.SchemaVersion && value.FormatVersion is >= 1 and <= 10, "备份格式或数据库版本不兼容。");
         if (value.FormatVersion < 9) Require(value.Settings?.ProteinEnabled is null, "旧格式不能包含蛋白质开关。");
         if (value.FormatVersion < 8) Require(value.Settings?.DailyRecordPage is null, "旧格式不能包含表格页面设置。");
         PersonalRecordValidation.Snapshot(value);

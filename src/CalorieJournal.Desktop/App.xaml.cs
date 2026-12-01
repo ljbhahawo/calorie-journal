@@ -73,6 +73,7 @@ public partial class App : Application
             }
             var package = JsonFiles.Read<FoodPackage>(Path.Combine(AppContext.BaseDirectory, "data", "foods.json"));
             package = ProteinSupplement.EnrichBuiltin(package, Path.Combine(AppContext.BaseDirectory, "data", "lookup"));
+            package = FatCarbSupplement.EnrichBuiltin(package, Path.Combine(AppContext.BaseDirectory, "data", "lookup"));
             var store = new SqliteJournalStore(Path.Combine(dataDirectory, "journal.db"));
             store.Initialize(package);
             var backupService = new BackupService(store, Path.Combine(dataDirectory, "recovery"));

@@ -107,8 +107,9 @@ internal static class SheetBindingChecks
         }
         T RowControl<T>(SheetEntryViewModel value, string nameValue, int column) where T : FrameworkElement
         {
-            column = nameValue switch { "SaveSheetRowButton" or "CancelSheetRowButton" => 7, "SheetFoodInput" => 0, "SheetDirectEnergyBox" => 5, _ => column };
-            var grid = GridFor(value); grid.SelectedItem = value; grid.ScrollIntoView(value, grid.Columns[column]); Pump();
+            var grid = GridFor(value);
+            column = nameValue switch { "SaveSheetRowButton" or "CancelSheetRowButton" => grid.Columns.Count - 1, "SheetFoodInput" => 0, "SheetDirectEnergyBox" => 5, _ => column };
+            grid.SelectedItem = value; grid.ScrollIntoView(value, grid.Columns[column]); Pump();
             return Descendants<T>(grid).First(x => x.Name == nameValue && ReferenceEquals(x.DataContext, value));
         }
         void Check(FrameworkElement control, double scale) { control.BringIntoView(); Pump(); var bounds = control.TransformToAncestor(window).TransformBounds(new Rect(control.RenderSize)); Assert.IsTrue(control.IsVisible && bounds.Width > 0 && bounds.Top >= 0 && bounds.Bottom <= window.ActualHeight + 1 && bounds.Left >= 0 && bounds.Right <= window.ActualWidth + 1, $"{control.Name}在{scale}下不可达：{bounds}"); layouts.Add(new {Scale=scale,Control=control.Name,Bounds=bounds.ToString()}); }

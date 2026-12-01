@@ -21,6 +21,7 @@ public sealed record JournalSettings
 public sealed record DailyMealGroup(DateOnly Date, Guid MealId, string Name, IntakeEntry[] Entries)
 {
     public string ProteinSummary => Nutrition.ProteinSummary(Entries);
+    public string FatCarbsSummary => FatCarbs.Summarize(Entries);
     public string Summary => Entries.Length == 0 ? "未记录" : $"{Entries.Sum(x => x.EnergyKcalTenths) / 10m:0.0} 大卡 · {Entries.Length} 项";
 }
 
@@ -44,6 +45,7 @@ public sealed partial class JournalService
         && food.Preparation.Trim().Normalize(NormalizationForm.FormKC).Equals(entry.PreparationSnapshot.Trim().Normalize(NormalizationForm.FormKC), StringComparison.OrdinalIgnoreCase)
         && food.KcalPer100gHundredths == entry.KcalPer100gHundredthsSnapshot
         && food.ProteinPer100gHundredths == entry.ProteinPer100gHundredthsSnapshot
+        && food.MacrosPer100g == entry.MacrosPer100gSnapshot
         && food.KilojoulesPer100gHundredths == entry.KilojoulesHundredthsSnapshot;
 
     public FoodItem? UnlistedFood(IntakeEntry entry)
@@ -52,6 +54,7 @@ public sealed partial class JournalService
         if (entry.FoodId is not null || entry.InputMode != "weight" || store.ReadFoods().Any(x => SameFoodData(x, entry))) return null;
         var food = new FoodItem { Id = Guid.NewGuid(), Name = entry.FoodNameSnapshot.Trim(), Preparation = entry.PreparationSnapshot.Trim(),
             KcalPer100gHundredths = entry.KcalPer100gHundredthsSnapshot!.Value, ProteinPer100gHundredths = entry.ProteinPer100gHundredthsSnapshot,
+            MacrosPer100g = entry.MacrosPer100gSnapshot,
             KilojoulesPer100gHundredths = entry.KilojoulesHundredthsSnapshot, UserModified = true, SourceKind = "用户录入",
             SourceNote = entry.SourceSnapshot.Length <= 1000 ? entry.SourceSnapshot : entry.SourceSnapshot[..960] + "…（完整来源保留在本次摄入快照中）" };
         Validation.Food(food); return food;

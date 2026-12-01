@@ -15,6 +15,7 @@ public sealed partial class SheetEntryViewModel : ObservableObject, IEntryFoodLo
     private Guid? foodId;
     private string referencedName = "";
     private long? referencedEnergy, referencedProtein, referencedKj;
+    private FatCarbs? referencedMacros;
     private WeightCalculationSnapshot? calculation;
     public Guid Id { get; }
     public IntakeEntry? Original { get; private set; }
@@ -48,6 +49,10 @@ public sealed partial class SheetEntryViewModel : ObservableObject, IEntryFoodLo
     [ObservableProperty] private string directEnergy = "";
     [ObservableProperty] private string directEnergyType = "大卡";
     [ObservableProperty] private string directProtein = "";
+    [ObservableProperty] private string unitFat = "";
+    [ObservableProperty] private string unitCarbs = "";
+    [ObservableProperty] private string directFat = "";
+    [ObservableProperty] private string directCarbs = "";
     [ObservableProperty] private string source = "用户录入";
     [ObservableProperty] private bool dirty;
     [ObservableProperty] private string message = "";
@@ -61,6 +66,7 @@ public sealed partial class SheetEntryViewModel : ObservableObject, IEntryFoodLo
     public string StateText => Original is null ? "新增 · 未保存" : Dirty ? "已修改 · 未保存" : "已保存";
     public string EnergyPreview { get { try { return $"{ReadEnergy() / 10m:0.0} 大卡"; } catch (ValidationException) { return "待填写热量"; } } }
     public string ProteinPreview { get { try { return "蛋白质 " + Nutrition.ProteinText(ReadProtein()); } catch (ValidationException ex) { return ex.Message; } } }
+    public string FatCarbsPreview => FatCarbInput.Preview(WeightMode, WeightMode ? UnitFat : DirectFat, WeightMode ? UnitCarbs : DirectCarbs, ReadWeight);
     public string WeightDescription => calculation?.Description ?? "按实际可食重量计算";
     public IRelayCommand SaveCommand { get; }
     public IRelayCommand CancelCommand { get; }
@@ -107,6 +113,11 @@ public sealed partial class SheetEntryViewModel : ObservableObject, IEntryFoodLo
             DirectEnergyType = value?.InputMode == "direct" && value.KilojoulesHundredthsSnapshot is not null ? "kJ" : "大卡";
             DirectEnergy = value is null ? "" : DirectEnergyType == "kJ" ? Format(value.KilojoulesHundredthsSnapshot!.Value, 100, "0.00") : Format(value.EnergyKcalTenths, 10, "0.0");
             DirectProtein = value?.ProteinGramsHundredths is { } protein ? Format(protein, 100, "0.00") : "";
+            referencedMacros = value?.MacrosPer100gSnapshot;
+            UnitFat = FatCarbInput.Format(referencedMacros?.FatHundredths);
+            UnitCarbs = FatCarbInput.Format(referencedMacros?.CarbohydrateHundredths);
+            DirectFat = FatCarbInput.Format(value?.Macros?.FatHundredths);
+            DirectCarbs = FatCarbInput.Format(value?.Macros?.CarbohydrateHundredths);
             foodId = value?.FoodId; referencedName = Name; referencedEnergy = value?.KcalPer100gHundredthsSnapshot; referencedProtein = value?.ProteinPer100gHundredthsSnapshot; referencedKj = value?.KilojoulesHundredthsSnapshot;
             Source = value?.SourceSnapshot ?? "用户录入"; calculation = value?.WeightCalculation; Dirty = false; Message = "";
         }
@@ -136,21 +147,26 @@ public sealed partial class SheetEntryViewModel : ObservableObject, IEntryFoodLo
             referencedEnergy = food.KcalPer100gHundredths; referencedProtein = food.ProteinPer100gHundredths; referencedKj = food.KilojoulesPer100gHundredths;
             UnitEnergyType = referencedKj is null ? "大卡" : "kJ"; UnitEnergy = Format(referencedKj ?? food.KcalPer100gHundredths, 100, "0.00");
             UnitProtein = referencedProtein is { } protein ? Format(protein, 100, "0.00") : ""; WeightMode = true;
+            referencedMacros = food.MacrosPer100g;
+            UnitFat = FatCarbInput.Format(referencedMacros?.FatHundredths);
+            UnitCarbs = FatCarbInput.Format(referencedMacros?.CarbohydrateHundredths);
             Source = source; calculation = null;
         }
         finally { loading = false; }
         Dirty = true; OnPropertyChanged(nameof(WeightDescription)); Message = "已引用食物，请填写重量并保存本行。";
     }
     public void EnterDirect() { if (!loading) WeightMode = false; }
-    private void DetachFood() { foodId = null; referencedName = ""; referencedEnergy = referencedProtein = referencedKj = null; Source = "用户录入 · 手动填写本行资料"; Dirty = true; }
+    private void DetachFood() { foodId = null; referencedName = ""; referencedEnergy = referencedProtein = referencedKj = null; referencedMacros = null; Source = "用户录入 · 手动填写本行资料"; Dirty = true; }
     protected override void OnPropertyChanged(PropertyChangedEventArgs e)
     {
         base.OnPropertyChanged(e);
         if (e.PropertyName == nameof(WeightMode)) OnPropertyChanged(nameof(DirectMode));
         if (e.PropertyName is nameof(Dirty)) { OnPropertyChanged(nameof(StateText)); OnPropertyChanged(nameof(HasDraft)); OnPropertyChanged(nameof(DiscardText)); return; }
-        if (e.PropertyName is nameof(Date) or nameof(Meal) or nameof(Name) or nameof(Preparation) or nameof(Time) or nameof(Note) or nameof(WeightMode) or nameof(Weight) or nameof(WeightUnit) or nameof(UnitEnergy) or nameof(UnitEnergyType) or nameof(UnitProtein) or nameof(DirectEnergy) or nameof(DirectEnergyType) or nameof(DirectProtein))
+        if (e.PropertyName is nameof(Date) or nameof(Meal) or nameof(Name) or nameof(Preparation) or nameof(Time) or nameof(Note) or nameof(WeightMode) or nameof(Weight) or nameof(WeightUnit) or nameof(UnitEnergy) or nameof(UnitEnergyType) or nameof(UnitProtein) or nameof(DirectEnergy) or nameof(DirectEnergyType) or nameof(DirectProtein)
+            or nameof(UnitFat) or nameof(UnitCarbs) or nameof(DirectFat) or nameof(DirectCarbs))
         {
             OnPropertyChanged(nameof(EnergyPreview)); OnPropertyChanged(nameof(ProteinPreview));
+            OnPropertyChanged(nameof(FatCarbsPreview));
             if (loading) return;
             if (MessageIsError) Message = "";
             Dirty = true;
@@ -184,13 +200,16 @@ public sealed partial class SheetEntryViewModel : ObservableObject, IEntryFoodLo
         Validation.Require(ProteinEnabled || Original?.ProteinGramsHundredths is null || (Name == Original.FoodNameSnapshot && Preparation == Original.PreparationSnapshot && foodId == Original.FoodId && Source == Original.SourceSnapshot), "此记录已有蛋白质，修改食物名称或来源前请在设置启用蛋白质，以核对营养资料。");
         var source = Source;
         var hasSource = foodId is not null || FoodReferenceHit.IsIntakeReference(source);
-        if (hasSource && WeightMode && (ReadUnitEnergy() != referencedEnergy || ProteinEnabled && ReadUnitProtein() != referencedProtein || ReadKj() != referencedKj) && !source.Contains("本次单位营养资料已调整", StringComparison.Ordinal)) source += " · 本次单位营养资料已调整";
-        if (hasSource && !WeightMode && !source.Contains("本项直接录入", StringComparison.Ordinal)) source += " · 本项直接录入，热量及蛋白质请核对";
+        var unitMacros = WeightMode ? FatCarbInput.Read(UnitFat, UnitCarbs, true) : null;
+        var macros = WeightMode ? FatCarbs.ForWeight(ReadWeight(), unitMacros) : FatCarbInput.Read(DirectFat, DirectCarbs, false);
+        if (hasSource && WeightMode && (ReadUnitEnergy() != referencedEnergy || ProteinEnabled && ReadUnitProtein() != referencedProtein || ReadKj() != referencedKj || unitMacros != referencedMacros) && !source.Contains("本次单位营养资料已调整", StringComparison.Ordinal)) source += " · 本次单位营养资料已调整";
+        if (hasSource && !WeightMode && !source.Contains("本项直接录入", StringComparison.Ordinal)) source += " · 本项直接录入，请核对热量及营养克数";
         var entry = new IntakeEntry { Id = Id, EntryDate = DateOnly.FromDateTime(Date), MealCategoryId = Meal.Id,
             MealNameSnapshot = Original is { } original && original.MealCategoryId == Meal.Id ? original.MealNameSnapshot : Meal.Name,
             LocalTime = Time, FoodId = foodId, FoodNameSnapshot = Name, PreparationSnapshot = Preparation, Note = Note,
             InputMode = WeightMode ? "weight" : "direct", WeightGramsTenths = WeightMode ? ReadWeight() : null, KcalPer100gHundredthsSnapshot = WeightMode ? ReadUnitEnergy() : null,
             EnergyKcalTenths = ReadEnergy(), ProteinPer100gHundredthsSnapshot = WeightMode ? ReadUnitProtein() : null, ProteinGramsHundredths = ReadProtein(), KilojoulesHundredthsSnapshot = ReadKj(),
+            MacrosPer100gSnapshot = unitMacros, Macros = macros,
             WeightCalculation = WeightMode ? calculation : null, SourceSnapshot = source, CreatedAtUtc = Original?.CreatedAtUtc ?? DateTimeOffset.UtcNow };
         Validation.Entry(entry); return entry;
     }

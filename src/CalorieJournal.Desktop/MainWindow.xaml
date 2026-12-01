@@ -68,7 +68,16 @@
                     <TextBox x:Name="DirectKcalBox" Text="{Binding DirectKcal, UpdateSourceTrigger=PropertyChanged}" PreviewMouseLeftButtonDown="DirectEnergyClicked" GotKeyboardFocus="DirectEnergyFocused" AutomationProperties.Name="直接输入本项热量" Margin="0,0,8,8"/>
                     <ComboBox x:Name="DirectEnergyUnitBox" Grid.Column="1" ItemsSource="{Binding EnergyUnits}" SelectedItem="{Binding DirectEnergyUnit}" AutomationProperties.Name="本项热量单位"/>
                   </Grid><StackPanel Visibility="{Binding ProteinVisibility}"><TextBlock Text="本项蛋白质 · g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="DirectProteinBox" Text="{Binding DirectProtein, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding DirectProteinEnabled}" AutomationProperties.Name="本项蛋白质g"/></StackPanel>
+                  <UniformGrid Columns="2" Visibility="{Binding WeightMode, Converter={StaticResource BoolVisibility}}">
+                    <StackPanel Margin="0,0,8,0"><TextBlock Text="脂肪 g/100g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="UnitFatBox" Text="{Binding UnitFat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="每100克脂肪"/></StackPanel>
+                    <StackPanel><TextBlock Text="碳水 g/100g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="UnitCarbsBox" Text="{Binding UnitCarbs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="每100克碳水"/></StackPanel>
+                  </UniformGrid>
+                  <UniformGrid Columns="2" Visibility="{Binding DirectProteinEnabled, Converter={StaticResource BoolVisibility}}">
+                    <StackPanel Margin="0,0,8,0"><TextBlock Text="本项脂肪 g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="DirectFatBox" Text="{Binding DirectFat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="本项脂肪"/></StackPanel>
+                    <StackPanel><TextBlock Text="本项碳水 g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="DirectCarbsBox" Text="{Binding DirectCarbs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="本项碳水"/></StackPanel>
+                  </UniformGrid>
                   <TextBlock Text="{Binding ProteinPreview}" Style="{StaticResource DailyProteinCaption}" Margin="0,0,0,6"/>
+                  <TextBlock Text="{Binding FatCarbsPreview}" Style="{StaticResource Caption}" TextWrapping="Wrap" Margin="0,0,0,6"/>
                   <Border Background="#EFF5EB" CornerRadius="7" Padding="12,10" Margin="0,0,0,10"><TextBlock Text="{Binding EnergyPreview}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" TextWrapping="Wrap" /></Border>
                   <TextBlock Text="{Binding EntrySource}" TextWrapping="Wrap" Style="{StaticResource Caption}" FontSize="11" Margin="0,0,0,14" />
                   <TextBlock Text="备注 · 可选" Style="{StaticResource FieldLabel}" /><TextBox x:Name="EntryNoteBox" Text="{Binding EntryNote, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" MinHeight="60" MaxLength="1000" TextWrapping="Wrap" AutomationProperties.Name="摄入备注" />
@@ -112,7 +121,10 @@
             </DockPanel>
             <Border x:Name="DayTotalCard" Grid.Row="1" Style="{StaticResource Card}" Padding="14,5" Background="#E7EFDF" BorderBrush="#D8E4CF" Margin="0,0,0,10">
               <StackPanel><DockPanel><TextBlock x:Name="DayProteinTextBlock" Visibility="{Binding ProteinVisibility}" DockPanel.Dock="Right" Text="{Binding DayProteinText}" ToolTip="{Binding DayProteinText}" TextTrimming="CharacterEllipsis" MaxWidth="240" FontSize="12" Foreground="#546B4E" VerticalAlignment="Center" Margin="12,0,0,0"/><Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock Text="{Binding DayTotal}" FontSize="23" FontWeight="SemiBold" Foreground="#254E32"/></Viewbox></DockPanel>
-                <TextBlock x:Name="DayGoalTextBlock" Text="{Binding DayGoalText}" ToolTip="{Binding DayGoalText}" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="#546B4E" Margin="0,3,0,0"/>
+                <DockPanel Margin="0,3,0,0">
+                  <TextBlock x:Name="DayFatCarbsTextBlock" DockPanel.Dock="Right" Text="{Binding DayFatCarbsText}" ToolTip="{Binding DayFatCarbsText}" TextTrimming="CharacterEllipsis" MaxWidth="300" FontSize="12" Foreground="#546B4E" Margin="12,0,0,0"/>
+                  <TextBlock x:Name="DayGoalTextBlock" Text="{Binding DayGoalText}" ToolTip="{Binding DayGoalText}" TextTrimming="CharacterEllipsis" FontSize="12" Foreground="#546B4E"/>
+                </DockPanel>
               </StackPanel>
             </Border>
             <Border x:Name="DayEntriesCard" Grid.Row="2" Padding="0">
@@ -126,6 +138,7 @@
                       <DataGridTextColumn Header="食物" Binding="{Binding FoodNameSnapshot}" Width="190" />
                       <DataGridTextColumn Header="大卡" Binding="{Binding EnergyKcal, StringFormat=N1}" Width="95" ElementStyle="{StaticResource EnergyCell}" />
                       <DataGridTextColumn Header="蛋白质" Binding="{Binding ProteinText}" Width="110"/>
+                      <DataGridTextColumn Header="脂肪与碳水" Binding="{Binding FatCarbsText}" Width="225"/>
                       <DataGridTextColumn Header="餐次" Binding="{Binding MealNameSnapshot}" Width="85" />
                       <DataGridTextColumn Header="时间" Binding="{Binding LocalTime}" Width="75" />
                       <DataGridTextColumn Header="计算方式" Binding="{Binding Calculation}" Width="250" />
@@ -154,11 +167,11 @@
                 <ListBox.ItemTemplate><DataTemplate><Border Style="{StaticResource Card}" Padding="14"><StackPanel>
                   <Border x:Name="DayMealHeader" Background="#E8F0E8" CornerRadius="6" BorderBrush="{StaticResource Accent}" BorderThickness="4,0,0,0" Padding="10,8"><DockPanel>
                     <Button x:Name="AddMealEntryButton" DockPanel.Dock="Right" Content="添加本餐" Command="{Binding DataContext.AddMealEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Margin="8,0,0,0"/>
-                    <StackPanel><TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="{Binding Summary}" Foreground="{StaticResource Accent}" Margin="0,5,0,0"/><TextBlock Text="{Binding ProteinSummary}" Style="{StaticResource DailyProteinCaption}"/></StackPanel>
+                    <StackPanel><TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold"/><TextBlock Text="{Binding Summary}" Foreground="{StaticResource Accent}" Margin="0,5,0,0"/><TextBlock Text="{Binding ProteinSummary}" Style="{StaticResource DailyProteinCaption}"/><TextBlock Text="{Binding FatCarbsSummary}" TextWrapping="Wrap" Style="{StaticResource Caption}"/></StackPanel>
                   </DockPanel></Border>
                   <Border Margin="18,8,0,0" BorderBrush="#BDD0BF" BorderThickness="2,0,0,0" Padding="14,0,0,0"><ItemsControl ItemsSource="{Binding Entries}"><ItemsControl.ItemTemplate><DataTemplate>
                     <Border x:Name="DayMealEntryCard" Background="#F8FAF7" CornerRadius="5" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Margin="0,4,0,4" Padding="10"><Grid><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                      <StackPanel Margin="0,0,10,0"><TextBlock Text="{Binding FoodNameSnapshot}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding EnergyKcal, StringFormat={}{0:0.0} 大卡}" Foreground="{StaticResource Accent}" Margin="0,4,0,0"/><TextBlock Text="{Binding ProteinText, StringFormat=蛋白质 {0}}" Style="{StaticResource DailyProteinCaption}"/><TextBlock Text="{Binding Calculation}" Style="{StaticResource Caption}"/><TextBlock Text="{Binding PreparationSnapshot}" Style="{StaticResource Caption}"/><TextBlock Text="{Binding Note}" Style="{StaticResource Caption}"/></StackPanel>
+                      <StackPanel Margin="0,0,10,0"><TextBlock Text="{Binding FoodNameSnapshot}" FontWeight="SemiBold" TextWrapping="Wrap"/><TextBlock Text="{Binding EnergyKcal, StringFormat={}{0:0.0} 大卡}" Foreground="{StaticResource Accent}" Margin="0,4,0,0"/><TextBlock Text="{Binding ProteinText, StringFormat=蛋白质 {0}}" Style="{StaticResource DailyProteinCaption}"/><TextBlock Text="{Binding FatCarbsText}" Style="{StaticResource Caption}"/><TextBlock Text="{Binding Calculation}" Style="{StaticResource Caption}"/><TextBlock Text="{Binding PreparationSnapshot}" Style="{StaticResource Caption}"/><TextBlock Text="{Binding Note}" Style="{StaticResource Caption}"/></StackPanel>
                       <WrapPanel Grid.Column="1" VerticalAlignment="Top"><Button x:Name="EditMealEntryButton" Content="修改" Command="{Binding DataContext.EditListedEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Padding="10,5"/><Button x:Name="DeleteMealEntryButton" Content="删除" Command="{Binding DataContext.DeleteListedEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" Style="{StaticResource DangerButton}" Padding="10,5" Margin="0"/></WrapPanel>
                     </Grid></Border>
                   </DataTemplate></ItemsControl.ItemTemplate></ItemsControl></Border>
@@ -187,7 +200,7 @@
                     <StackPanel>
                       <Border x:Name="ContinuousDateHeader" Background="#E5EDE7" CornerRadius="6" Padding="12"><DockPanel LastChildFill="True">
                         <Button x:Name="AddListedEntryButton" DockPanel.Dock="Right" Content="添加" Padding="10,5" MinHeight="32" Margin="8,0,0,0" Command="{Binding DataContext.AddListedEntryCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}" AutomationProperties.Name="{Binding Date, StringFormat=为{0:yyyy-MM-dd}添加摄入}" />
-                        <StackPanel><TextBlock Text="{Binding Date, StringFormat=yyyy-MM-dd · dddd}" FontSize="16" FontWeight="SemiBold" /><TextBlock Text="{Binding Summary}" Foreground="{StaticResource Accent}" Margin="0,5,0,0"/><TextBlock Text="{Binding ProteinSummary}" Style="{StaticResource DailyProteinCaption}"/></StackPanel>
+                        <StackPanel><TextBlock Text="{Binding Date, StringFormat=yyyy-MM-dd · dddd}" FontSize="16" FontWeight="SemiBold" /><TextBlock Text="{Binding Summary}" Foreground="{StaticResource Accent}" Margin="0,5,0,0"/><TextBlock Text="{Binding ProteinSummary}" Style="{StaticResource DailyProteinCaption}"/><TextBlock Text="{Binding FatCarbsSummary}" TextWrapping="Wrap" Style="{StaticResource Caption}"/></StackPanel>
                       </DockPanel></Border>
                       <TextBlock Text="点击添加，为这一天记录摄入" Margin="0,12,0,0">
                         <TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Caption}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding Entries.Length}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
@@ -202,6 +215,7 @@
                               <WrapPanel Margin="0,4,0,0"><TextBlock Text="{Binding MealNameSnapshot}" Style="{StaticResource Caption}" Margin="0,0,10,0" /><TextBlock Text="{Binding LocalTime}" Style="{StaticResource Caption}" Margin="0,0,10,0" /><TextBlock Text="{Binding EnergyKcal, StringFormat={}{0:0.0} 大卡}" Foreground="{StaticResource Accent}" FontWeight="SemiBold" /></WrapPanel>
                               <TextBlock Text="{Binding Calculation}" Style="{StaticResource Caption}" Margin="0,4,0,0" />
                               <TextBlock Text="{Binding ProteinText, StringFormat=蛋白质 {0}}" Style="{StaticResource DailyProteinCaption}"/>
+                              <TextBlock Text="{Binding FatCarbsText}" Style="{StaticResource Caption}"/>
                               <TextBlock Text="{Binding PreparationSnapshot}" Style="{StaticResource Caption}" />
                               <TextBlock Text="{Binding Note}" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis" MaxHeight="38" ToolTip="{Binding Note}" />
                             </StackPanel>
@@ -243,6 +257,10 @@
                   <ComboBox x:Name="FoodEnergyUnitBox" Grid.Column="1" ItemsSource="{Binding EnergyUnits}" SelectedItem="{Binding FoodEnergyUnit}" AutomationProperties.Name="食物能量单位"/>
                 </Grid><TextBlock Text="{Binding FoodEnergyPreview}" Style="{StaticResource Caption}"/>
                 <TextBlock Text="每100克蛋白质 · g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="FoodProteinBox" Text="{Binding FoodProtein, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="食物每100克蛋白质g"/>
+                <UniformGrid Columns="2">
+                  <StackPanel Margin="0,0,8,0"><TextBlock Text="脂肪 g/100g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="FoodFatBox" Text="{Binding FoodFat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="食物每100克脂肪"/></StackPanel>
+                  <StackPanel><TextBlock Text="碳水 g/100g · 可选" Style="{StaticResource FieldLabel}"/><TextBox x:Name="FoodCarbsBox" Text="{Binding FoodCarbs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="食物每100克碳水"/></StackPanel>
+                </UniformGrid>
                 <TextBlock Text="来源说明 · 如包装标签" Style="{StaticResource FieldLabel}" /><TextBox x:Name="FoodSourceNoteBox" Text="{Binding FoodSourceNote, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="70" AutomationProperties.Name="食物来源说明" />
                 <Border Background="#F5F8F2" CornerRadius="7" Padding="12" Margin="0,0,0,14"><StackPanel><TextBlock Text="原始名称与来源" Style="{StaticResource FieldLabel}" Margin="0,0,0,7" /><TextBlock Text="{Binding FoodOriginalName}" Style="{StaticResource Caption}" /><TextBlock Text="{Binding FoodSource}" Style="{StaticResource Caption}" Margin="0,6,0,0" /></StackPanel></Border>
               </StackPanel></ScrollViewer>
@@ -263,7 +281,9 @@
                 <DataGrid x:Name="FoodsGrid" ItemsSource="{Binding LibraryFoods}" SelectedItem="{Binding SelectedLibraryFood}">
                   <DataGrid.Columns>
                     <DataGridTextColumn Header="食物" Binding="{Binding Name}" Width="230" /><DataGridTextColumn Header="大卡 / 100g" Binding="{Binding KcalPer100g, StringFormat=N2}" Width="120" ElementStyle="{StaticResource EnergyCell}" />
-                    <DataGridTextColumn Header="蛋白质 / 100g" Binding="{Binding ProteinText}" Width="130"/><DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="90" /><DataGridTextColumn Header="状态" Binding="{Binding Preparation}" Width="220" /><DataGridTextColumn Header="来源" Binding="{Binding SourceSummary}" Width="280" />
+                    <DataGridTextColumn Header="蛋白质 / 100g" Binding="{Binding ProteinText}" Width="130"/>
+                    <DataGridTextColumn Header="脂肪与碳水 / 100g" Binding="{Binding FatCarbsText}" Width="225"/>
+                    <DataGridTextColumn Header="分类" Binding="{Binding Category}" Width="90" /><DataGridTextColumn Header="状态" Binding="{Binding Preparation}" Width="220" /><DataGridTextColumn Header="来源" Binding="{Binding SourceSummary}" Width="280" />
                   </DataGrid.Columns>
                 </DataGrid>
                 <StackPanel x:Name="FoodsEmptyState" VerticalAlignment="Center" HorizontalAlignment="Center" IsHitTestVisible="False" Margin="14,40,14,14">
@@ -352,6 +372,7 @@
                               <TextBlock TextWrapping="Wrap"><Run Text="计算  " /><Run Text="{Binding Entry.Calculation, Mode=OneWay}" /></TextBlock>
                               <TextBlock TextWrapping="Wrap"><Run Text="加工状态  " /><Run Text="{Binding PreparationText, Mode=OneWay}" /></TextBlock>
                               <TextBlock TextWrapping="Wrap"><Run Text="蛋白质  " /><Run Text="{Binding Entry.ProteinText, Mode=OneWay}" /></TextBlock>
+                              <TextBlock Text="{Binding Entry.FatCarbsText}" TextWrapping="Wrap" />
                               <TextBlock TextWrapping="Wrap"><Run Text="来源  " /><Run Text="{Binding SourceText, Mode=OneWay}" /></TextBlock>
                               <TextBlock TextWrapping="Wrap"><Run Text="备注  " /><Run Text="{Binding NoteText, Mode=OneWay}" /></TextBlock>
                             </StackPanel>

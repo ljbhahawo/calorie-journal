@@ -40,6 +40,19 @@
            <TextBlock Text="{Binding Source}" Style="{StaticResource Caption}"/><TextBlock Text="{Binding WeightDescription}" Style="{StaticResource Caption}" Margin="0,4,0,8"/>
            <WrapPanel><Button x:Name="SheetWeightConversionButton" Content="可食重量 / 常用份量" Command="{Binding ConvertWeightCommand}" IsEnabled="{Binding WeightMode}" Margin="0,0,8,8"/><Button x:Name="SheetManualSourceButton" Content="改为手动来源" Command="{Binding ManualSourceCommand}" Margin="0,0,8,8"/><Button x:Name="DeleteSheetRowButton" Content="删除已存记录" Command="{Binding DeleteCommand}" Style="{StaticResource DangerButton}" Margin="0,0,8,8"/></WrapPanel>
           </StackPanel></Expander>
+          <Expander x:Name="SheetFatCarbsExpander" Header="脂肪与碳水 · 选填">
+            <StackPanel>
+              <TextBlock Text="{Binding FatCarbsPreview}" TextWrapping="Wrap" Style="{StaticResource Caption}" Margin="0,2,0,4"/>
+              <WrapPanel Visibility="{Binding WeightMode, Converter={StaticResource BoolVisibility}}" Margin="0,6,0,0">
+                <StackPanel Width="150" Margin="0,0,8,0"><TextBlock Text="脂肪 g/100g" Style="{StaticResource FieldLabel}"/><TextBox x:Name="SheetUnitFatBox" Text="{Binding UnitFat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="行内每100克脂肪"/></StackPanel>
+                <StackPanel Width="150"><TextBlock Text="碳水 g/100g" Style="{StaticResource FieldLabel}"/><TextBox x:Name="SheetUnitCarbsBox" Text="{Binding UnitCarbs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="行内每100克碳水"/></StackPanel>
+              </WrapPanel>
+              <WrapPanel Visibility="{Binding DirectMode, Converter={StaticResource BoolVisibility}}" Margin="0,6,0,0">
+                <StackPanel Width="150" Margin="0,0,8,0"><TextBlock Text="本项脂肪 g" Style="{StaticResource FieldLabel}"/><TextBox x:Name="SheetDirectFatBox" Text="{Binding DirectFat, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="行内本项脂肪"/></StackPanel>
+                <StackPanel Width="150"><TextBlock Text="本项碳水 g" Style="{StaticResource FieldLabel}"/><TextBox x:Name="SheetDirectCarbsBox" Text="{Binding DirectCarbs, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="行内本项碳水"/></StackPanel>
+              </WrapPanel>
+            </StackPanel>
+          </Expander>
          </StackPanel></Border>
         </DataTemplate></DataGrid.RowDetailsTemplate>
        </DataGrid>

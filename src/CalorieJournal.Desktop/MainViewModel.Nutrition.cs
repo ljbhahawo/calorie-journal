@@ -14,6 +14,15 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string directProtein = "";
     [ObservableProperty] private string foodProtein = "";
     [ObservableProperty] private string dayProteinText = "蛋白质未记录";
+    [ObservableProperty] private string unitFat = "";
+    [ObservableProperty] private string unitCarbs = "";
+    [ObservableProperty] private string directFat = "";
+    [ObservableProperty] private string directCarbs = "";
+    [ObservableProperty] private string foodFat = "";
+    [ObservableProperty] private string foodCarbs = "";
+    [ObservableProperty] private string dayFatCarbsText = "";
+    private FatCarbs? sourceUnitMacros;
+    public string FatCarbsPreview => FatCarbInput.Preview(WeightMode, WeightMode ? UnitFat : DirectFat, WeightMode ? UnitCarbs : DirectCarbs, ReadWeight);
     public bool DirectProteinEnabled => !WeightMode;
     public string ProteinPreview
     {
@@ -49,6 +58,6 @@ public sealed partial class MainViewModel
     private long? ReadProtein() => WeightMode ? Nutrition.Protein(ReadWeight(), ReadUnitProtein()) : ProteinEnabled ? ReadOptionalProtein(DirectProtein, 100000m, "本项蛋白质") : editingEntry?.ProteinGramsHundredths;
     public void EnterDirectEnergy()
     {
-        if (!loading && !IsBusy && WeightMode) { WeightMode = false; Status = "已切换直接录入，按本项热量及可选蛋白质保存。"; }
+        if (!loading && !IsBusy && WeightMode) { WeightMode = false; Status = "已切换直接录入，可填写本项热量与营养克数。"; }
     }
 }

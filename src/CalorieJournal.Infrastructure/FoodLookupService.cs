@@ -12,7 +12,7 @@ public sealed class FoodLookupService(string catalogDirectory, string cacheDirec
 {
     public const string TfdaDownloadUrl = "https://data.fda.gov.tw/data/opendata/export/20/json";
     private const int MaximumDownloadBytes = 12 * 1024 * 1024;
-    private readonly string cachePath = Path.Combine(cacheDirectory, "tfda-protein-v1.json");
+    private readonly string cachePath = Path.Combine(cacheDirectory, "tfda-macros-v2.json");
     private static readonly HttpClient Client = new() { Timeout = TimeSpan.FromSeconds(60) };
     private FoodReferenceCatalog? usda;
     private (string Path, DateTime Modified, long Length, FoodReferenceCatalog Catalog)? tfda;
@@ -22,19 +22,21 @@ public sealed class FoodLookupService(string catalogDirectory, string cacheDirec
     public FoodReferenceCatalog LoadUsda()
     {
         var usdaPath = Path.Combine(catalogDirectory, "usda.json");
-        return usda ??= ProteinSupplement.Apply(ChineseFoodIndex.Apply(LoadOne(usdaPath, "USDA SR Legacy"), Path.Combine(catalogDirectory, "usda-zh.json"), usdaPath), catalogDirectory, true);
+        return usda ??= FatCarbSupplement.Apply(
+            ProteinSupplement.Apply(ChineseFoodIndex.Apply(LoadOne(usdaPath, "USDA SR Legacy"), Path.Combine(catalogDirectory, "usda-zh.json"), usdaPath), catalogDirectory, true),
+            catalogDirectory, true);
     }
 
     public FoodReferenceCatalog LoadTfda(bool bundledOnly = false)
     {
         var bundledPath = Path.Combine(catalogDirectory, "tfda.json");
-        var legacyCache = Path.Combine(cacheDirectory, "tfda.json");
-        var path = !bundledOnly && File.Exists(cachePath) ? cachePath : !bundledOnly && File.Exists(legacyCache) ? legacyCache : bundledPath;
+        var path = bundledOnly ? bundledPath : new[] { cachePath, Path.Combine(cacheDirectory, "tfda-protein-v1.json"), Path.Combine(cacheDirectory, "tfda.json") }.FirstOrDefault(File.Exists) ?? bundledPath;
         var info = new FileInfo(path);
         var modified = info.LastWriteTimeUtc;
         var length = info.Length;
         if (tfda is { } current && current.Path == path && current.Modified == modified && current.Length == length) return current.Catalog;
         var catalog = ProteinSupplement.Apply(LoadOne(path, "TFDA"), catalogDirectory, path == bundledPath);
+        if (path != cachePath) catalog = FatCarbSupplement.Apply(catalog, catalogDirectory, path == bundledPath);
         tfda = (path, modified, length, catalog);
         return catalog;
     }
@@ -106,9 +108,25 @@ public sealed class FoodLookupService(string catalogDirectory, string cacheDirec
         await using var json = new BoundedReadStream(entry.Open(), 160 * 1024 * 1024);
         var foods = new List<FoodReference>();
         var proteins = new Dictionary<string, long?>(StringComparer.Ordinal);
+        var fats = new Dictionary<string, long?>(StringComparer.Ordinal);
+        var carbohydrates = new Dictionary<string, long?>(StringComparer.Ordinal);
         var options = new JsonSerializerOptions { AllowDuplicateProperties = false, MaxDepth = 32 };
         await foreach (var row in JsonSerializer.DeserializeAsyncEnumerable<TfdaRow>(json, options, cancellationToken).ConfigureAwait(false))
         {
+            if (row?.Analysis is "粗脂肪" or "總碳水化合物")
+            {
+                var values = row.Analysis == "粗脂肪" ? fats : carbohydrates;
+                Validation.Require(!string.IsNullOrWhiteSpace(row.Id) && row.Unit?.Trim() == "g" && !values.ContainsKey(row.Id), "TFDA脂肪或碳水编号、单位或重复行无效。");
+                long? scaled = null;
+                if (!string.IsNullOrWhiteSpace(row.Amount))
+                {
+                    Validation.Require(decimal.TryParse(row.Amount.Trim(), NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var nutrient), "TFDA脂肪或碳水数值无效。");
+                    // 官方样本中超出每100克有效范围的分析值保留为空。
+                    if (nutrient is >= 0 and <= 100) scaled = Nutrition.Round(nutrient * 100);
+                }
+                values.Add(row.Id, scaled);
+                continue;
+            }
             if (row?.Analysis == "粗蛋白")
             {
                 Validation.Require(!string.IsNullOrWhiteSpace(row.Id) && row.Unit?.Trim() == "g" && !proteins.ContainsKey(row.Id), "TFDA蛋白质编号、单位或重复行无效。");
@@ -135,7 +153,12 @@ public sealed class FoodLookupService(string catalogDirectory, string cacheDirec
         {
             Provider = "TFDA", Version = "获取" + retrievedAtUtc.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             RetrievedAtUtc = retrievedAtUtc, SourceUrl = "https://data.gov.tw/dataset/8543", LicenseUrl = "https://data.gov.tw/license",
-            ArchiveSha256 = sha, Foods = foods.Select(food => food with { ProteinPer100gHundredths = proteins.GetValueOrDefault(food.SourceId), SourceNote = food.SourceNote + "；蛋白质分析：粗蛋白/g，同一官方档案，缺失保留未填写" }).OrderBy(food => food.SourceId, StringComparer.Ordinal).ToArray()
+            ArchiveSha256 = sha, Foods = foods.Select(food => food with
+            {
+                ProteinPer100gHundredths = proteins.GetValueOrDefault(food.SourceId),
+                MacrosPer100g = FatCarbs.FromValues(fats.GetValueOrDefault(food.SourceId), carbohydrates.GetValueOrDefault(food.SourceId)),
+                SourceNote = food.SourceNote + "；营养分析：粗蛋白、粗脂肪、總碳水化合物，g/100g，缺失或超范围保留未填写"
+            }).OrderBy(food => food.SourceId, StringComparer.Ordinal).ToArray()
         };
         catalog.Validate();
         return catalog;

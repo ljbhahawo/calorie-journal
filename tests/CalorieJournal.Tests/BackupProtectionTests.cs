@@ -110,7 +110,9 @@ public sealed class BackupProtectionTests
         using var command = connection.CreateCommand();
         command.CommandText = """
             WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i+1 FROM n WHERE i<$total)
-            INSERT OR IGNORE INTO entries SELECT printf('20000000-0000-0000-0000-%012d',i), entry_date,local_time,meal_id,meal_name,food_id,food_name,
+            INSERT OR IGNORE INTO entries(id,entry_date,local_time,meal_id,meal_name,food_id,food_name,preparation,input_mode,
+            grams_tenths,kcal_hundredths,source_snapshot,energy_tenths,note,created_at,updated_at,weight_calculation,protein_unit_hundredths,protein_hundredths,kj_hundredths)
+            SELECT printf('20000000-0000-0000-0000-%012d',i), entry_date,local_time,meal_id,meal_name,food_id,food_name,
             preparation,input_mode,grams_tenths,kcal_hundredths,source_snapshot,energy_tenths,note,created_at,updated_at,weight_calculation,
             protein_unit_hundredths,protein_hundredths,kj_hundredths FROM n CROSS JOIN (SELECT * FROM entries LIMIT 1)
             """;

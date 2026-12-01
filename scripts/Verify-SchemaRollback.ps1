@@ -10,7 +10,8 @@ $newRoot = Join-Path $projectRoot "artifacts/releases/$NewVersion"
 $oldRoot = Join-Path $projectRoot "artifacts/releases/$OldVersion"
 $newManifest = Get-Content -LiteralPath (Join-Path $newRoot 'manifest.json') -Raw | ConvertFrom-Json
 $oldManifest = Get-Content -LiteralPath (Join-Path $oldRoot 'manifest.json') -Raw | ConvertFrom-Json
-if ($newManifest.SchemaVersion -ne 9 -or $oldManifest.SchemaVersion -ne 8 -or $oldManifest.Stability -ne 'stable') { throw '此演练需要结构9新版和结构8旧稳定包。' }
+$verifiesFatCarbs = $newManifest.SchemaVersion -eq 10 -and $oldManifest.SchemaVersion -eq 9
+if ((-not $verifiesFatCarbs -and ($newManifest.SchemaVersion -ne 9 -or $oldManifest.SchemaVersion -ne 8)) -or $oldManifest.Stability -ne 'stable') { throw '此演练需要结构8到9或结构9到10的程序包，旧版须为稳定版。' }
 $fixture = [IO.Path]::GetFullPath($FixtureDatabase)
 if (-not $fixture.StartsWith((Join-Path $projectRoot 'workspace/tests') + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) { throw '只允许workspace/tests中的明确测试库。' }
 $oldReportFile = Get-ChildItem -LiteralPath (Join-Path $projectRoot 'artifacts/test-results') -Filter "source_$($OldVersion)_*.json" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
@@ -44,8 +45,15 @@ $oldSnapshotPath = Join-Path $testRoot 'old-restore-point.calorie-backup.json'
 Invoke-App $newRoot @('--data-dir',$dataRoot,'--startup-check')
 $upgraded = Export $newRoot $dataRoot 'upgraded'
 Same-Collections $old $upgraded @('Meals','Entries','Portions','Templates','TemplateBatches','BodyMeasurements','IntakeGoals','Exercises')
-Same-Collections $old $upgraded @('Foods')
+if ($verifiesFatCarbs) {
+    if (@($upgraded.Foods | Where-Object { $_.MacrosPer100g -and ($_.UserModified -or $_.IsDeleted -or -not $_.BuiltinKey) }).Count -gt 0) { throw '迁移改变了用户食物的脂肪或碳水资料。' }
+    if (@($upgraded.Foods | Where-Object MacrosPer100g).Count -lt 1) { throw '迁移未补足内置营养资料。' }
+    $comparable = @{ Foods=@($upgraded.Foods | Select-Object * -ExcludeProperty MacrosPer100g) }
+    Same-Collections $old $comparable @('Foods')
+}
+else { Same-Collections $old $upgraded @('Foods') }
 $newData = Export $newRoot $fixtureRoot 'new-explicit-test-inputs'
+if ($verifiesFatCarbs -and @($newData.Entries | Where-Object Macros).Count -lt 2) { throw '缺少实际脂肪或碳水快照。' }
 if ($newData.Settings -eq $null -or $newData.Entries.Count -lt 2 -or $newData.BodyMeasurements.Count -lt 2 -or $newData.IntakeGoals.Count -lt 2 -or $newData.Exercises.Count -lt 2) { throw '测试库缺少目标、锻炼、身体记录、设置或摄入。' }
 if (@($newData.Entries | Where-Object { $null -ne $_.ProteinGramsHundredths }).Count -lt 2 -or @($newData.Entries | Where-Object { $null -ne $_.KilojoulesHundredthsSnapshot }).Count -lt 2) { throw '缺少实际蛋白质和千焦快照' }
 if ($newData.Settings.DailyRecordPage -ne 'sheet') { throw '缺少真实表格页面设置' }

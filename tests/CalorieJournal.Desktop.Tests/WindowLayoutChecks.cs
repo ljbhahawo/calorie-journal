@@ -63,6 +63,10 @@ internal static class WindowLayoutChecks
         Assert.IsTrue(directUnit.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next))); Pump();
         var protein = (TextBox)window.FindName("DirectProteinBox"); Assert.IsTrue(protein.IsKeyboardFocusWithin);
         Assert.IsTrue(protein.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next))); Pump();
+        var fat = (TextBox)window.FindName("DirectFatBox"); Assert.IsTrue(fat.IsKeyboardFocusWithin);
+        Assert.IsTrue(fat.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next))); Pump();
+        var carbs = (TextBox)window.FindName("DirectCarbsBox"); Assert.IsTrue(carbs.IsKeyboardFocusWithin);
+        Assert.IsTrue(carbs.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next))); Pump();
         Assert.IsTrue(note.IsKeyboardFocusWithin);
         Assert.IsTrue(note.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
         Pump();

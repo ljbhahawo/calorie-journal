@@ -17,7 +17,8 @@ public sealed partial class SheetMealViewModel : ObservableObject
     public void Update(MealCategory meal, IntakeEntry[] entries, bool proteinEnabled)
     {
         Meal = meal; Title = string.Join(" / ", new[] { meal.Name }.Concat(entries.Select(x => x.MealNameSnapshot)).Distinct()) + (meal.IsActive ? "" : "（已停用）");
-        Summary = entries.Length == 0 ? "未记录" : $"{entries.Sum(x => x.EnergyKcalTenths) / 10m:0.0} 大卡 · {entries.Length}项" + (proteinEnabled ? " · " + Nutrition.ProteinSummary(entries) : "");
+        Summary = entries.Length == 0 ? "未记录" : $"{entries.Sum(x => x.EnergyKcalTenths) / 10m:0.0} 大卡 · {entries.Length}项"
+            + (proteinEnabled ? " · " + Nutrition.ProteinSummary(entries) : "") + " · " + FatCarbs.Summarize(entries);
     }
 }
 public sealed partial class SheetDayViewModel(DateOnly date) : ObservableObject
@@ -70,7 +71,8 @@ public sealed partial class MainViewModel
         foreach (var day in days)
         {
             var model = SheetDays.FirstOrDefault(x => x.Date == day.Date) ?? new SheetDayViewModel(day.Date);
-            model.Summary = day.Summary + (ProteinEnabled ? " · " + day.ProteinSummary : "");
+            model.Summary = day.Summary + (ProteinEnabled ? " · " + day.ProteinSummary : "")
+                + (day.Entries.Length == 0 ? "" : " · " + day.FatCarbsSummary);
             var groups = new List<SheetMealViewModel>();
             foreach (var meal in meals.Where(x => x.IsActive || day.Entries.Any(e => e.MealCategoryId == x.Id) || sheetRows.Values.Any(r => r.HasDraft && r.Original is null && DateOnly.FromDateTime(r.Date) == day.Date && r.Meal?.Id == x.Id)))
             {

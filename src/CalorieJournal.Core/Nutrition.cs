@@ -29,7 +29,8 @@ public static class Nutrition
     }
     public static void UnitProtein(long? value) => Validation.Require(value is null or >= 0 and <= 10000, "每100克蛋白质须为0–100g，或留空。");
     public static long Round(decimal value) => checked((long)decimal.Round(value, 0, MidpointRounding.AwayFromZero));
-    public static string ProteinText(long? value) => value is { } grams ? $"{grams / 100m:0.00} g" : "未填写";
+    public static string GramsText(long? value) => value is { } grams ? $"{grams / 100m:0.00} g" : "未填写";
+    public static string ProteinText(long? value) => GramsText(value);
     public static string ProteinSummary(IEnumerable<IntakeEntry> entries)
     {
         var values = entries.ToArray(); if (values.Length == 0) return "蛋白质未记录";
@@ -38,6 +39,11 @@ public static class Nutrition
     }
     public static void Snapshot(JournalSnapshot value)
     {
+        if (value.FormatVersion < 10)
+            Validation.Require(value.Foods.All(x => x is not null && x.MacrosPer100g is null)
+                && value.Entries.All(x => x is not null && x.Macros is null && x.MacrosPer100gSnapshot is null)
+                && (value.Templates ?? []).All(x => x is not null && x.Items is not null && x.Items.All(i => i is not null && i.MacrosPer100gSnapshot is null)),
+                "旧格式不能包含脂肪或碳水字段。");
         if (value.FormatVersion >= 7) return;
         Validation.Require(value.Foods.All(x => x is not null && x.ProteinPer100gHundredths is null && x.KilojoulesPer100gHundredths is null)
             && value.Entries.All(x => x is not null && x.ProteinGramsHundredths is null && x.ProteinPer100gHundredthsSnapshot is null && x.KilojoulesHundredthsSnapshot is null)

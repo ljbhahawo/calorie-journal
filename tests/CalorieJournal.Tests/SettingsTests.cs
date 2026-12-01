@@ -40,7 +40,7 @@ public sealed class SettingsTests
         Assert.AreEqual("sheet", Open(root).Journal.Settings().DailyRecordPage);
         Assert.Throws<ValidationException>(() => journal.SaveSettings(JournalSettings.Default with { DailyRecordPage = "invalid" }));
         var backups = new BackupService(store, Path.Combine(root, "recovery")); var full = store.ReadSnapshot();
-        Assert.AreEqual(9, full.FormatVersion); Assert.Throws<ValidationException>(() => backups.Restore(full with { FormatVersion = 7, SchemaVersion = 7 }));
+        Assert.AreEqual(SqliteJournalStore.BackupFormatVersion, full.FormatVersion); Assert.Throws<ValidationException>(() => backups.Restore(full with { FormatVersion = 7, SchemaVersion = 7 }));
         var previous = full with { FormatVersion = 7, SchemaVersion = 7, Settings = full.Settings! with { DailyRecordPage = null } };
         var recovery = backups.Restore(previous); Assert.IsNull(journal.Settings().DailyRecordPage);
         backups.Restore(backups.Inspect(recovery)); Assert.AreEqual("sheet", journal.Settings().DailyRecordPage);

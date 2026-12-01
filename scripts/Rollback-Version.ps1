@@ -59,6 +59,9 @@ if ($SnapshotPath) {
     if ($current.Manifest.SchemaVersion -ge 9 -and $target.Manifest.SchemaVersion -lt 9) {
         Write-Host '目标旧版没有每日蛋白质开关，只显示所选恢复点已有资料；恢复点之后的新记录和设置在旧版不可见。当前全部资料先完整归档，返回新版可恢复该归档，旧版期间的新增资料不会自动合并。'
     }
+    if ($current.Manifest.SchemaVersion -ge 10 -and $target.Manifest.SchemaVersion -lt 10) {
+        Write-Host '旧版会显示所选恢复点的数据。脂肪、碳水及恢复点后的记录保存在新版完整归档中，可返回新版后恢复。'
+    }
 }
 if (-not $PSCmdlet.ShouldProcess($dataRoot, "归档当前数据并切换到版本 $($target.Manifest.Version)")) { return }
 

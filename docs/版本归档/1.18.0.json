@@ -1,0 +1,31 @@
+{
+  "Application": "CalorieJournal",
+  "Version": "1.18.0",
+  "Success": true,
+  "VerificationDate": "2026-12-01",
+  "SdkVersion": "10.0.402",
+  "SchemaVersion": 10,
+  "BackupFormatVersion": 10,
+  "Package": {
+    "FileName": "每日热量记录_1.18.0_win-x64.zip",
+    "Bytes": 69970905,
+    "Sha256": "0F9781B46A508DEE1F4F64711235ACA7F83B4C07329C7D44232A5F7EDE22A4DA"
+  },
+  "SourceZipSha256": "79ADAE925B9FF72B4A5E592FFF376E4F21A3722E1B51ECCEB2BEED4F0BE85A6D",
+  "Checks": {
+    "BusinessAndRealSqliteTestsPassed": 87,
+    "WpfStages": 16,
+    "ArchivedSourceRebuild": true,
+    "FiveLocksUnchanged": true,
+    "SelfContainedStartupAndBackupRestore": true,
+    "RealDesktopOperations": true,
+    "ActualMigrationAndFailureProtection": true,
+    "ActualTfdaRefreshAndCacheFailureProtection": true,
+    "FatCarbsSnapshotAndZeroPreserved": true,
+    "RollbackTo": "1.17.0",
+    "ExplicitStructureNineRestorePoint": true,
+    "RoundTripEntries": 43,
+    "RoundTripEntriesWithFatOrCarbs": 9,
+    "AllNineCollectionsAndSettingsPreserved": true
+  }
+}

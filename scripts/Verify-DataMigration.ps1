@@ -8,7 +8,7 @@ $projectRoot = Split-Path $PSScriptRoot -Parent
 if ($OldVersion -notmatch '^\d+\.\d+\.\d+$') { throw '旧版必须是已验收稳定版本。' }
 $oldRoot = Join-Path $projectRoot "artifacts/releases/$OldVersion"
 $oldManifest = Get-Content -LiteralPath (Join-Path $oldRoot 'manifest.json') -Raw | ConvertFrom-Json
-if ($oldManifest.Stability -ne 'stable' -or $oldManifest.SchemaVersion -notin @(1,2,3,4,5,6,7,8)) { throw '此检查需要旧结构1至8稳定包。' }
+if ($oldManifest.Stability -ne 'stable' -or $oldManifest.SchemaVersion -notin 1..9) { throw '此检查需要旧结构1至9稳定包。' }
 $oldExe = Join-Path $oldRoot 'app/CalorieJournal.exe'
 if (-not $NewExecutable) { $NewExecutable = Join-Path $projectRoot 'src/CalorieJournal.Desktop/bin/Debug/net10.0-windows/CalorieJournal.exe' }
 if (-not $CheckExecutable) { $CheckExecutable = Join-Path $projectRoot 'tests/CalorieJournal.Desktop.Tests/bin/Debug/net10.0-windows/CalorieJournal.Desktop.Tests.exe' }
@@ -75,7 +75,9 @@ Invoke-App $NewExecutable @('--data-dir',$appRoot,'--startup-check')
 $afterPath = Join-Path $testRoot 'upgraded.calorie-backup.json'
 Invoke-App $NewExecutable @('--data-dir',$appRoot,'--export-backup',$afterPath)
 $after = Get-Content -LiteralPath $afterPath -Raw | ConvertFrom-Json
-if ($after.SchemaVersion -ne 9 -or $after.FormatVersion -ne 9 -or $null -ne $after.Settings.ProteinEnabled -or ($oldManifest.SchemaVersion -lt 8 -and $after.Settings.DailyRecordPage)) { throw '新程序迁移版本或默认设置不符。' }
+if ($after.SchemaVersion -ne $component.NewSchema -or $after.FormatVersion -ne $component.NewSchema -or
+    ($oldManifest.SchemaVersion -lt 9 -and $null -ne $after.Settings.ProteinEnabled) -or
+    ($oldManifest.SchemaVersion -lt 8 -and $after.Settings.DailyRecordPage)) { throw '新程序迁移版本或默认设置不符。' }
 if ($oldManifest.SchemaVersion -lt 6 -and ($after.IntakeGoals.Count -ne 0 -or $after.Exercises.Count -ne 0)) { throw '旧结构目标与锻炼应为空。' }
 if ($oldManifest.SchemaVersion -ge 6) { foreach ($collection in @('IntakeGoals','Exercises')) { if (($oldSnapshot.$collection | ConvertTo-Json -Depth 20 -Compress) -cne ($after.$collection | ConvertTo-Json -Depth 20 -Compress)) { throw "迁移改变$collection" } } }
 if ((@($oldSnapshot.BodyMeasurements) | ConvertTo-Json -Depth 16 -Compress) -cne (@($after.BodyMeasurements) | ConvertTo-Json -Depth 16 -Compress) -and $oldManifest.SchemaVersion -ge 5) { throw '迁移改变已有身体记录。' }
@@ -85,6 +87,10 @@ elseif ($after.Settings.NewFoodMode -ne 'ask' -or -not $after.Settings.DefaultWe
 $proteinData = (Get-Content -LiteralPath (Join-Path $projectRoot 'data/lookup/protein.json') -Raw | ConvertFrom-Json).Catalogs | Where-Object Provider -eq 'USDA SR Legacy'
 foreach ($food in $oldSnapshot.Foods) {
     $actualFood = $after.Foods | Where-Object Id -eq $food.Id
+    if ($component.NewSchema -ge 10) {
+        if (($food.UserModified -or $food.IsDeleted -or -not $food.BuiltinKey) -and $actualFood.MacrosPer100g) { throw '迁移改变用户修改、删除或自建食物的脂肪或碳水。' }
+        $actualFood = $actualFood | Select-Object * -ExcludeProperty MacrosPer100g
+    }
     if ($oldManifest.SchemaVersion -ge 7) {
         if (($food | ConvertTo-Json -Depth 12 -Compress) -cne ($actualFood | ConvertTo-Json -Depth 12 -Compress)) { throw '迁移改变原有食物营养字段' }
         continue
@@ -103,6 +109,6 @@ foreach ($entry in $oldSnapshot.Entries) {
 }
 if ((@($oldSnapshot.Portions) | ConvertTo-Json -Depth 16 -Compress) -cne (@($after.Portions) | ConvertTo-Json -Depth 16 -Compress) -and $oldManifest.SchemaVersion -ge 2) { throw '迁移改变旧份量。' }
 if($oldManifest.SchemaVersion -ge 3){foreach($collection in @('Templates','TemplateBatches')){if(($oldSnapshot.$collection|ConvertTo-Json -Depth 20 -Compress) -cne ($after.$collection|ConvertTo-Json -Depth 20 -Compress)){throw "迁移改变$collection"}}}
-$result = @{Success=$true;TestRoot=$testRoot;OldVersion=$OldVersion;ActuallyTestedSchemas=@($oldManifest.SchemaVersion,9);ActualOldProgramExport=$true;ActualNewProgramMigration=$true;UserModifiedAndDeletedFoodsRetained=$true;OldProgramRefusesNewSchemaWithoutChangingBytes=$true;OldProgramReadsUpgradeDatabase=$true;OldProgramRestoresUpgradeBackup=$true;OriginalFoodMealEntryFieldsRetained=$true;ExistingBodyGoalsAndExercisesRetained=$true;HistoricalNutritionSnapshotsRetained=$true;OnlyUnmodifiedBuiltinProteinEnriched=$true;PagePreferenceRetained=$true;ProteinDefaultsEnabled=$true;BackupFailurePreservesBytes=$true;RealSqliteFailureRollsBackSchemaAndData=$true}
+$result = @{Success=$true;TestRoot=$testRoot;OldVersion=$OldVersion;ActuallyTestedSchemas=@($oldManifest.SchemaVersion,$component.NewSchema);ActualOldProgramExport=$true;ActualNewProgramMigration=$true;UserModifiedAndDeletedFoodsRetained=$true;OldProgramRefusesNewSchemaWithoutChangingBytes=$true;OldProgramReadsUpgradeDatabase=$true;OldProgramRestoresUpgradeBackup=$true;OriginalFoodMealEntryFieldsRetained=$true;ExistingBodyGoalsAndExercisesRetained=$true;HistoricalNutritionSnapshotsRetained=$true;OnlyUnmodifiedBuiltinProteinEnriched=$true;PagePreferenceRetained=$true;ProteinDefaultsEnabled=($null -eq $after.Settings.ProteinEnabled);BackupFailurePreservesBytes=$true;RealSqliteFailureRollsBackSchemaAndData=$true}
 $result | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $testRoot 'result.json') -Encoding utf8
 $result | ConvertTo-Json -Depth 5

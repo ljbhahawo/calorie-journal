@@ -23,8 +23,18 @@ public sealed partial class TemplateLineViewModel : ObservableObject
     [ObservableProperty] private PortionOption? selectedPortion;
     public string Preview
     {
-        get { try { var item = CreateItem(); return $"{item.WeightGramsTenths / 10m:0.0}g · {Nutrition.Energy(item.WeightGramsTenths, item.KcalPer100gHundredthsSnapshot, item.KilojoulesPer100gHundredthsSnapshot) / 10m:0.0}大卡" + (journal.Settings().RecordsProtein ? $" · 蛋白质 {Nutrition.ProteinText(Nutrition.Protein(item.WeightGramsTenths, item.ProteinPer100gHundredthsSnapshot))}" : ""); }
-            catch (ValidationException exception) { return exception.Message; } }
+        get
+        {
+            try
+            {
+                var item = CreateItem();
+                var kcal = Nutrition.Energy(item.WeightGramsTenths, item.KcalPer100gHundredthsSnapshot, item.KilojoulesPer100gHundredthsSnapshot);
+                var protein = journal.Settings().RecordsProtein ? $" · 蛋白质 {Nutrition.GramsText(Nutrition.Protein(item.WeightGramsTenths, item.ProteinPer100gHundredthsSnapshot))}" : "";
+                var macros = FatCarbs.Describe(FatCarbs.ForWeight(item.WeightGramsTenths, item.MacrosPer100gSnapshot));
+                return $"{item.WeightGramsTenths / 10m:0.0}g · {kcal / 10m:0.0}大卡{protein} · {macros}";
+            }
+            catch (ValidationException exception) { return exception.Message; }
+        }
     }
     public TemplateLineViewModel(JournalService journal, TemplateItem item)
     {
@@ -240,6 +250,8 @@ public sealed partial class TemplateViewModel : ObservableObject
                 EnergyKcalTenths = Nutrition.Energy(item.WeightGramsTenths, item.KcalPer100gHundredthsSnapshot, item.KilojoulesPer100gHundredthsSnapshot), WeightCalculation = item.WeightCalculation,
                 KilojoulesHundredthsSnapshot = item.KilojoulesPer100gHundredthsSnapshot, ProteinPer100gHundredthsSnapshot = proteinEnabled ? item.ProteinPer100gHundredthsSnapshot : null,
                 ProteinGramsHundredths = proteinEnabled ? Nutrition.Protein(item.WeightGramsTenths, item.ProteinPer100gHundredthsSnapshot) : null,
+                MacrosPer100gSnapshot = item.MacrosPer100gSnapshot,
+                Macros = FatCarbs.ForWeight(item.WeightGramsTenths, item.MacrosPer100gSnapshot),
                 SourceSnapshot = item.SourceSnapshot, Note = ReviewNote };
         }).ToArray();
         journal.SaveTemplateBatch(batchId.Value, batchTemplateId.Value, entries);

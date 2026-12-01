@@ -10,6 +10,7 @@ public sealed record TemplateItem
     public string PreparationSnapshot { get; init; } = "";
     public required long KcalPer100gHundredthsSnapshot { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? ProteinPer100gHundredthsSnapshot { get; init; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public FatCarbs? MacrosPer100gSnapshot { get; init; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? KilojoulesPer100gHundredthsSnapshot { get; init; }
     public string SourceSnapshot { get; init; } = "";
     public required long WeightGramsTenths { get; init; }
@@ -46,6 +47,7 @@ public static class TemplateValidation
         Validation.Text(value.SourceSnapshot, "模板来源", 3000);
         _ = Nutrition.Energy(value.WeightGramsTenths, value.KcalPer100gHundredthsSnapshot, value.KilojoulesPer100gHundredthsSnapshot);
         Nutrition.UnitProtein(value.ProteinPer100gHundredthsSnapshot);
+        FatCarbs.Validate(value.MacrosPer100gSnapshot, true);
         if (value.WeightCalculation is not null)
         {
             Validation.Require(value.WeightCalculation.Kind == "portion", "模板明细使用可食重量或常用份量。");

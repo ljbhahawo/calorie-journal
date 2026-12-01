@@ -24,6 +24,7 @@ public sealed partial class JournalService
         }
         var item = new TemplateItem { Id = id, FoodId = food.Id, FoodNameSnapshot = food.Name, PreparationSnapshot = food.Preparation,
             KcalPer100gHundredthsSnapshot = food.KcalPer100gHundredths, ProteinPer100gHundredthsSnapshot = food.ProteinPer100gHundredths,
+            MacrosPer100gSnapshot = food.MacrosPer100g,
             KilojoulesPer100gHundredthsSnapshot = food.KilojoulesPer100gHundredths, SourceSnapshot = food.SourceSummary + " " + food.SourceUrl,
             WeightGramsTenths = gramsTenths, WeightCalculation = calculation };
         TemplateValidation.Item(item);
