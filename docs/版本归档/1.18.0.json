@@ -6,6 +6,16 @@
   "SdkVersion": "10.0.402",
   "SchemaVersion": 10,
   "BackupFormatVersion": 10,
+  "Publication": {
+    "ReleaseId": 464263605,
+    "Url": "https://github.com/ljbhahawo/calorie-journal/releases/tag/v1.18.0",
+    "Public": true,
+    "Draft": false,
+    "Commit": "6e59169348534c60c02ce9b83986d55b37320038",
+    "AnnotatedTag": "v1.18.0",
+    "TagObject": "8121beb5d469f1fc78d995a8ba819ea980b6de83",
+    "AllThreeAssetsSizeAndSha256Verified": true
+  },
   "Package": {
     "FileName": "每日热量记录_1.18.0_win-x64.zip",
     "Bytes": 69970905,
