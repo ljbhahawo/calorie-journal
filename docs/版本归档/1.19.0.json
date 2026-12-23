@@ -2,6 +2,17 @@
   "Application": "CalorieJournal",
   "Version": "1.19.0",
   "Success": true,
+  "VerificationDate": "2026-12-24",
+  "Publication": {
+    "ReleaseId": 495028226,
+    "Url": "https://github.com/ljbhahawo/calorie-journal/releases/tag/v1.19.0",
+    "Public": true,
+    "Draft": false,
+    "Commit": "75e4f9a52178286f5c6c69130511d62b84ad10aa",
+    "AnnotatedTag": "v1.19.0",
+    "TagObject": "974313310c3438e53065995a63b269dfd4cb640c",
+    "AllThreeAssetsSizeAndSha256Verified": true
+  },
   "SchemaVersion": 10,
   "BackupFormatVersion": 10,
   "Package": {
