@@ -8,11 +8,11 @@ namespace CalorieJournal.Desktop;
 public sealed record StatisticsTrendDay(IntakeStatisticsDay Day, decimal Maximum)
 {
     public string Label => Day.Date.ToString("MM-dd");
-    public string Value => Day.EnergyText;
-    public string Description => $"{Day.Date:yyyy-MM-dd} · {Day.State}" + (Day.IsRecorded ? $" · {Day.EnergyText} 大卡" : "");
-    public double BarHeight => Day.EnergyKcal is > 0 && Maximum > 0 ? (double)(Day.EnergyKcal.Value / Maximum * 120m) : 0;
-    public bool IsZero => Day.IsRecorded && Day.EnergyKcal == 0;
-    public bool IsMissing => !Day.IsRecorded;
+    public string Value => Day.ChartValue is null ? "—" : Day.Metric == IntakeMetric.Energy ? Day.EnergyText : $"{Day.ChartValue:0.00}";
+    public string Description => $"{Day.Date:yyyy-MM-dd} · {Day.State}" + (Day.IsRecorded ? $" · {Day.DisplayValue}" + (Day.Metric == IntakeMetric.Energy ? " 大卡" : "") : "");
+    public double BarHeight => Day.ChartValue is > 0 && Maximum > 0 ? (double)(Day.ChartValue.Value / Maximum * 120m) : 0;
+    public bool IsZero => Day.ChartValue == 0;
+    public bool IsMissing => Day.ChartValue is null;
 }
 
 public sealed partial class MainViewModel
@@ -31,10 +31,23 @@ public sealed partial class MainViewModel
     public ObservableCollection<IntakeStatisticsDay> StatisticsDays { get; } = [];
     public ObservableCollection<StatisticsTrendDay> StatisticsTrend { get; } = [];
     public string StatisticsRange => appliedStatistics is null ? "未查询" : $"{appliedStatistics.From:yyyy-MM-dd} 至 {appliedStatistics.To:yyyy-MM-dd} · 未来日期不参与";
-    public string StatisticsTotal => appliedStatistics?.TotalText ?? "未记录";
-    public string StatisticsAverage => appliedStatistics?.AverageText ?? "未记录";
-    public string StatisticsCoverage => appliedStatistics is null ? "未查询" : $"{appliedStatistics.RecordedDays} 天已记录 · {appliedStatistics.MissingDays} 天未记录";
-    public string StatisticsScale => StatisticsTrend.All(x => x.IsMissing) ? "本区间未记录摄入 · —表示空缺" : $"每日摄入 · 大卡 · 纵轴从0起，最高刻度 {StatisticsTrend.Select(x => x.Maximum).DefaultIfEmpty().Max():0.0}";
+    [ObservableProperty] private IntakeMetric statisticsMetric;
+    private int includedDays;
+    private decimal includedGrams;
+    private bool IsEnergy => StatisticsMetric == IntakeMetric.Energy;
+    public string StatisticsTotal => IsEnergy ? appliedStatistics?.TotalText ?? "未记录" :
+        includedDays == 0 ? "—" : $"{includedGrams:0.00} 克";
+    public string StatisticsAverage => IsEnergy ? appliedStatistics?.AverageText ?? "未记录" :
+        includedDays == 0 ? "—" : $"{decimal.Round(includedGrams / includedDays, 2, MidpointRounding.AwayFromZero):0.00} 克/天";
+    public string StatisticsCoverage => appliedStatistics is null ? "未查询" : IsEnergy ?
+        $"{appliedStatistics.RecordedDays} 天已记录 · {appliedStatistics.MissingDays} 天未记录" :
+        $"{includedDays} 天填齐 · {appliedStatistics.RecordedDays - includedDays} 天缺项 · {appliedStatistics.MissingDays} 天未记录";
+    public string StatisticsScale => IsEnergy ? "每日热量（大卡） · 仅统计有记录的日期" :
+        "每日摄入（克） · 只有当天每条记录都填了所选营养素，才计入图表、总量和日均";
+    partial void OnStatisticsMetricChanged(IntakeMetric value)
+    {
+        if (appliedStatistics is not null) ShowStatistics(appliedStatistics);
+    }
     public double StatisticsChartWidth => StatisticsTrend.Count * 46d;
     public IRelayCommand QueryStatisticsCommand { get; private set; } = null!;
     public IRelayCommand PreviousStatisticsCommand { get; private set; } = null!;
@@ -67,13 +80,19 @@ public sealed partial class MainViewModel
         var range = mode == "custom" ? (From: DateOnly.FromDateTime(StatisticsFrom), To: DateOnly.FromDateTime(StatisticsTo)) : StatisticsCalendar.Period(anchor, mode, today);
         var value = journal.IntakeStatistics(range.From, range.To);
         appliedStatisticsMode = mode; appliedStatisticsAnchor = anchor; ShowStatistics(value);
-        Status = "统计已更新，平均只计算有记录日期。";
+        Status = "统计已更新。";
     }
     private void ShowStatistics(IntakeStatisticsReport value)
     {
-        appliedStatistics = value; Fill(StatisticsDays, value.Days);
-        var maximum = value.Days.Select(x => x.EnergyKcal ?? 0).DefaultIfEmpty().Max();
-        Fill(StatisticsTrend, value.Days.Select(x => new StatisticsTrendDay(x, maximum)));
+        var selection = SelectedStatisticsDay?.Date;
+        appliedStatistics = value;
+        Fill(StatisticsDays, value.Days.Select(x => x with { Metric = StatisticsMetric }));
+        SelectedStatisticsDay = StatisticsDays.FirstOrDefault(x => x.Date == selection);
+        var values = StatisticsDays.Select(x => x.ChartValue).OfType<decimal>().ToArray();
+        includedDays = values.Length;
+        includedGrams = IsEnergy ? 0 : values.Sum();
+        var maximum = values.DefaultIfEmpty().Max();
+        Fill(StatisticsTrend, StatisticsDays.Select(x => new StatisticsTrendDay(x, maximum)));
         foreach (var name in new[] { nameof(StatisticsRange), nameof(StatisticsTotal), nameof(StatisticsAverage), nameof(StatisticsCoverage), nameof(StatisticsScale), nameof(StatisticsChartWidth) }) OnPropertyChanged(name);
         PreviousStatisticsCommand.NotifyCanExecuteChanged(); NextStatisticsCommand.NotifyCanExecuteChanged();
     }

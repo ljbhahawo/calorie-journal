@@ -73,7 +73,11 @@ public sealed partial class MainViewModel
     partial void OnSettingsFoodModeChanged(int value) { if (!loading) settingsDirty = true; }
     partial void OnSettingsDailyPageChanged(int value) { if (!loading) settingsDirty = true; }
     partial void OnSettingsProteinEnabledChanged(bool value) { if (!loading) settingsDirty = true; }
-    partial void OnProteinEnabledChanged(bool value) { OnPropertyChanged(nameof(ProteinVisibility)); }
+    partial void OnProteinEnabledChanged(bool value)
+    {
+        OnPropertyChanged(nameof(ProteinVisibility));
+        if (!value && StatisticsMetric == IntakeMetric.Protein) StatisticsMetric = IntakeMetric.Energy;
+    }
 
     private bool SaveWithFoodPolicy(IntakeEntry entry, out string message, out bool added)
     {

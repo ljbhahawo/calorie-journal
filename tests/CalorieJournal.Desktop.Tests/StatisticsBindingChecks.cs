@@ -24,7 +24,9 @@ internal static class StatisticsBindingChecks
         new BackupService(store, Path.Combine(root, "recovery")).Restore(template with { BodyMeasurements = body.BodyMeasurements });
         var journal = new JournalService(store); journal.SaveSettings(new JournalSettings { DefaultWeightMode = false, NewFoodMode = "never" });
         var from = new DateOnly(2024, 2, 26); var to = new DateOnly(2024, 3, 1); var meal = journal.Meals().First(x => x.IsActive);
-        foreach(var (date, tenths) in new[] { (from, 0L), (from.AddDays(3), 1000L), (to, 2000L) }) journal.SaveEntry(new IntakeEntry { Id=Guid.NewGuid(), EntryDate=date, MealCategoryId=meal.Id, MealNameSnapshot=meal.Name, FoodNameSnapshot="统计界面明确输入", EnergyKcalTenths=tenths });
+        foreach(var (date, tenths) in new[] { (from, 0L), (from.AddDays(3), 1000L), (to, 2000L) })
+            journal.SaveEntry(new IntakeEntry { Id=Guid.NewGuid(), EntryDate=date, MealCategoryId=meal.Id, MealNameSnapshot=meal.Name,
+                FoodNameSnapshot="统计界面明确输入", EnergyKcalTenths=tenths, Macros=date == to ? null : new(tenths, null) });
         var vm = new MainViewModel(journal, new BackupService(store, Path.Combine(root, "recovery")), root); var window = new MainWindow(vm); window.Show(); vm.TabIndex=4; Pump();
         ((ComboBox)window.FindName("StatisticsModeBox")).SelectedIndex=1; ((DatePicker)window.FindName("StatisticsAnchorPicker")).SelectedDate=new DateTime(2024,2,15); Click("QueryStatisticsButton"); Assert.HasCount(29,vm.StatisticsDays);
         Click("PreviousStatisticsButton"); Assert.AreEqual(new DateOnly(2024,1,1),vm.StatisticsDays[0].Date); Click("NextStatisticsButton"); Assert.HasCount(29,vm.StatisticsDays);
@@ -36,6 +38,21 @@ internal static class StatisticsBindingChecks
         Assert.IsTrue(Descendants<System.Windows.Shapes.Ellipse>(zero).Single(x=>x.Name=="StatisticsZeroMarker").IsVisible);
         Assert.IsTrue(Descendants<TextBlock>(missing).Single(x=>x.Name=="StatisticsMissingMarker").IsVisible);
         Assert.AreEqual(120d,Descendants<Border>(chart.ItemContainerGenerator.ContainerFromIndex(4)).Single(x=>x.Name=="StatisticsBar").ActualHeight);
+        var metric = (ComboBox)window.FindName("StatisticsMetricBox");
+        metric.SelectedIndex = 2; Pump();
+        Assert.AreEqual("10.00 克", vm.StatisticsTotal);
+        Assert.AreEqual("5.00 克/天", vm.StatisticsAverage);
+        Assert.AreEqual("2 天填齐 · 1 天缺项 · 2 天未记录", vm.StatisticsCoverage);
+        Assert.IsTrue(vm.StatisticsTrend[0].IsZero && vm.StatisticsTrend[4].IsMissing);
+        Assert.AreEqual(120d,vm.StatisticsTrend[3].BarHeight);
+        metric.SelectedIndex = 3; Pump();
+        Assert.AreEqual("—", vm.StatisticsAverage);
+        metric.SelectedIndex = 1; Pump();
+        Assert.AreEqual(IntakeMetric.Protein, vm.StatisticsMetric);
+        vm.ProteinEnabled = false; Pump();
+        Assert.AreEqual(0,metric.SelectedIndex);
+        vm.ProteinEnabled = true;
+        Assert.AreEqual("300.0 大卡", vm.StatisticsTotal);
         vm.SelectedStatisticsDay=vm.StatisticsDays[3]; Click("OpenStatisticsDayButton"); Assert.AreEqual(0,vm.TabIndex); Assert.AreEqual(from.AddDays(3).ToDateTime(TimeOnly.MinValue),vm.SelectedDate);
         vm.SelectedEntry=vm.DayEntries.Single(); vm.EditEntryCommand.Execute(null); vm.DirectKcal="150"; vm.SaveEntryCommand.Execute(null); Assert.AreEqual("350.0 大卡",vm.StatisticsTotal);
         vm.SelectedEntry=vm.DayEntries.Single(); Assert.AreEqual(1,ConfirmationChecks.Respond(()=>vm.DeleteEntryCommand.Execute(null),true)); Assert.AreEqual("200.0 大卡",vm.StatisticsTotal); Assert.IsNull(vm.StatisticsDays[3].EnergyKcal);

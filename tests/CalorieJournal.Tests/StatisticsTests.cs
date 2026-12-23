@@ -56,6 +56,29 @@ public sealed class StatisticsTests
         Assert.HasCount(1, store.ReadSnapshot().Entries); journal.DeleteEntry(first.Id); Assert.IsNull(journal.IntakeStatistics(date, date.AddDays(2)).AverageKcal);
     }
     [TestMethod]
+    public void NutrientTrendSeparatesPartialFromZeroAndReactsToEdits()
+    {
+        var (_, journal) = Open();
+        var date = new DateOnly(2025, 2, 1);
+        var first = Entry(journal, date, 200) with { ProteinGramsHundredths = 0, Macros = new(125, null) };
+        var second = Entry(journal, date, 300) with { ProteinGramsHundredths = 0, Macros = new(null, 150) };
+        journal.SaveEntry(first);
+        journal.SaveEntry(second);
+        var day = journal.IntakeStatistics(date, date).Days.Single();
+        Assert.AreEqual(0m, (day with { Metric = IntakeMetric.Protein }).ChartValue);
+        var fat = day with { Metric = IntakeMetric.Fat };
+        Assert.IsNull(fat.ChartValue);
+        Assert.AreEqual(1, fat.MissingItems);
+        Assert.AreEqual("1.25 克（部分）", fat.DisplayValue);
+        Assert.IsNull((day with { Metric = IntakeMetric.Carbohydrate }).ChartValue);
+        journal.SaveEntry(second with { Macros = new(10, 150) });
+        day = journal.IntakeStatistics(date, date).Days.Single();
+        Assert.AreEqual(1.35m, (day with { Metric = IntakeMetric.Fat }).ChartValue);
+        journal.DeleteEntry(second.Id);
+        day = journal.IntakeStatistics(date, date).Days.Single();
+        Assert.AreEqual(1.25m, (day with { Metric = IntakeMetric.Fat }).ChartValue);
+    }
+    [TestMethod]
     public void LimitsFutureAndReadOnlyBehaviorAreVerified()
     {
         var (store, journal) = Open(); var today = DateOnly.FromDateTime(DateTime.Today); var before = store.ReadSnapshot();

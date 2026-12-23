@@ -4,6 +4,8 @@ Windows 11 本机摄入记录软件，日常记账离线使用。支持按餐表
 
 [下载Windows x64完整程序与回滚包](https://github.com/ljbhahawo/calorie-journal/releases/latest) · [开发进度](docs/progress.md) · [Git管理说明](docs/Git管理说明.md)
 
+在「摄入统计」里切换热量、蛋白质、脂肪和碳水，可按周、月或自选日期比较每天的摄入量。[统计口径和操作](docs/使用说明.md)
+
 ## 已确认的产品目标
 
 - 分项记录每天摄入的大卡，支持早餐、午餐、晚餐及任意加餐。

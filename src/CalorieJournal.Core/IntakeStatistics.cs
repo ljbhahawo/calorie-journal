@@ -1,11 +1,42 @@
 namespace CalorieJournal.Core;
 
+public enum IntakeMetric { Energy, Protein, Fat, Carbohydrate }
+
+public readonly record struct NutrientSum(int Known, decimal Grams)
+{
+    public static NutrientSum From(IEnumerable<long?> values)
+    {
+        int count = 0;
+        decimal sum = 0;
+        foreach (var value in values)
+            if (value.HasValue) { count++; sum += value.Value; }
+        return new(count, sum / 100m);
+    }
+}
+
 public sealed record IntakeStatisticsDay(DateOnly Date, int Count, long? EnergyKcalTenths)
 {
+    public NutrientSum Protein { get; init; }
+    public NutrientSum Fat { get; init; }
+    public NutrientSum Carbohydrate { get; init; }
+    public IntakeMetric Metric { get; init; }
+    private NutrientSum Nutrient => Metric switch
+    {
+        IntakeMetric.Protein => Protein,
+        IntakeMetric.Fat => Fat,
+        IntakeMetric.Carbohydrate => Carbohydrate,
+        _ => throw new InvalidOperationException("请选择营养素。")
+    };
+    public int MissingItems => Metric == IntakeMetric.Energy ? 0 : Count - Nutrient.Known;
+    public decimal? ChartValue => Metric == IntakeMetric.Energy ? EnergyKcal :
+        IsRecorded && MissingItems == 0 ? Nutrient.Grams : null;
+    public string DisplayValue => Metric == IntakeMetric.Energy ? EnergyText :
+        Nutrient.Known == 0 ? "—" : $"{Nutrient.Grams:0.00} 克" + (MissingItems > 0 ? "（部分）" : "");
     public bool IsRecorded => Count > 0;
     public decimal? EnergyKcal => EnergyKcalTenths / 10m;
     public string EnergyText => EnergyKcal is { } value ? value.ToString("0.0") : "—";
-    public string State => IsRecorded ? $"已记录 {Count} 项" : "未记录";
+    public string State => !IsRecorded ? "未记录" : MissingItems > 0 ?
+        $"缺 {MissingItems} 项 · 未纳入统计" : $"已记录 {Count} 项";
 }
 
 public sealed record IntakeStatisticsReport(DateOnly From, DateOnly To, IntakeStatisticsDay[] Days)
@@ -68,7 +99,13 @@ public sealed partial class JournalService
         var days = Enumerable.Range(0, to.DayNumber - from.DayNumber + 1).Select(index =>
         {
             var day = from.AddDays(index); var rows = groups.GetValueOrDefault(day);
-            return new IntakeStatisticsDay(day, rows?.Length ?? 0, rows is null ? null : rows.Sum(x => x.EnergyKcalTenths));
+            if (rows is null) return new IntakeStatisticsDay(day, 0, null);
+            return new IntakeStatisticsDay(day, rows.Length, rows.Sum(x => x.EnergyKcalTenths))
+            {
+                Protein = NutrientSum.From(rows.Select(x => x.ProteinGramsHundredths)),
+                Fat = NutrientSum.From(rows.Select(x => x.Macros?.FatHundredths)),
+                Carbohydrate = NutrientSum.From(rows.Select(x => x.Macros?.CarbohydrateHundredths))
+            };
         }).ToArray();
         return new IntakeStatisticsReport(from, to, days);
     }

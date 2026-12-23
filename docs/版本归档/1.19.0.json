@@ -1,0 +1,27 @@
+{
+  "Application": "CalorieJournal",
+  "Version": "1.19.0",
+  "Success": true,
+  "SchemaVersion": 10,
+  "BackupFormatVersion": 10,
+  "Package": {
+    "FileName": "每日热量记录_1.19.0_win-x64.zip",
+    "Bytes": 69976692,
+    "Sha256": "F07CE360F43203A12F75CFF7A5557CF70826F6F5B346BAB2E289A53F63758B91"
+  },
+  "SourceZipSha256": "043B60E399616B301D1101648F31077F96A1721F5426D33CB7B5C4CDBC3D7C58",
+  "Checks": {
+    "BusinessAndRealSqliteTestsPassed": 88,
+    "WpfStagesPassed": 16,
+    "ArchivedSourceRebuild": true,
+    "LockFilesUnchanged": true,
+    "SelfContainedStartupAndBackupRestore": true,
+    "RealDesktopOperations": true,
+    "DesktopMethod": "WPF control checks using published assemblies and CLI snapshot readback",
+    "StatisticsLayoutChecks": 32,
+    "RollbackTo": "1.18.0",
+    "CurrentRecordsRetained": 28,
+    "AllNineCollectionsIdentical": true,
+    "SettingsIdentical": true
+  }
+}
